@@ -21,19 +21,19 @@ export const ATTACK_SPEEDS: Record<string, { aps: number; mult: number }> = {
 export const ATTACK_SPEED_ORDER = ["SUPER_SLOW", "VERY_SLOW", "SLOW", "NORMAL", "FAST", "VERY_FAST", "SUPER_FAST"];
 
 export const CLASS_DEFENSE_MULTIPLIERS: Record<string, number> = {
-	relik: 1 / 1.2,
-	bow: 1.0,
-	wand: 1.0,
-	dagger: 1 / 0.8,
-	spear: 1 / 0.8,
+	relik: 0.6,
+	bow: 0.7,
+	wand: 0.8,
+	dagger: 1,
+	spear: 1,
 };
 
 export const CLASS_DEF_STATS: Record<string, number> = {
-	bow: 0.7,
-	wand: 0.7,
-	spear: 1.2,
-	dagger: 1.2,
-	relik: 1.0,
+	bow: 1.3,
+	wand: 1.2,
+	spear: 1,
+	dagger: 1,
+	relik: 1.4,
 };
 
 export const WEP_TO_CLASS: Record<string, string> = {
