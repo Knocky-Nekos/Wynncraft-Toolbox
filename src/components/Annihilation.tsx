@@ -1,53 +1,8 @@
 import { For, Show } from "solid-js";
 import { Flame, Skull, Users, MapPin, Clock, Gift, Info, AlertTriangle, Sword, Shield, Sparkles, ScrollText } from "lucide-solid";
 
-// DATA
-const ABILITIES: { name: string; when?: string; desc: string; danger?: "melee" | "aoe" | "adds" | "phase" }[] = [
-	{ name: "Rake", when: "In melee range", danger: "melee", desc: "Smacks the player with its right hand for notable damage." },
-	{ name: "Flense", when: "In melee range", danger: "melee", desc: "Smacks the player with its left hand for a large amount of damage." },
-	{ name: "Secare", when: "In range, low HP", danger: "melee", desc: "Claps both hands together, afflicting massive damage." },
-	{ name: "Cauterize Masses", danger: "aoe", desc: "Raises its right index finger - 3 waves of 5 meteors rain down." },
-	{
-		name: "Cauterize Them All",
-		danger: "aoe",
-		desc: "3 large meteors aimed at players rain down and explode into smaller meteors on impact for massive damage. Move AWAY for the first volley, then CLOSER for the other two.",
-	},
-	{ name: "Cleansing Inferno", danger: "aoe", desc: "Spews fire in 3 variations: an arc around itself (players close), down the center of the bridge, or long-ranged at players in the back." },
-	{ name: "Stoke the Blaze", danger: "phase", desc: "Creates a sigil between its horns, buffing its other abilities." },
-	{
-		name: "Apocalyptic Sigil",
-		danger: "aoe",
-		desc: "A red ring spawns on your spot and follows you, then stops and fires a red beam that rapidly chips HP if you stand inside. Keep moving in circles.",
-	},
-	{ name: "Exhort", when: "Players above it", danger: "aoe", desc: "Shouts into the air - players get knocked back and drained of mana." },
-	{ name: "Caustic Phlegm", danger: "adds", desc: "Summons jumper mobs whose attacks apply -25% Healing Efficiency." },
-	{ name: "Death Beams", danger: "aoe", desc: "Lifts its left hand with a loud noise - 3 massive skull sigils appear on the central path and activate one after another. Massive damage inside." },
-	{
-		name: "Blossoming Chaos",
-		when: "Below 70% HP",
-		danger: "adds",
-		desc: "Spawns Mayhem Imps, Bighorn Devils and Magma Hulks on the bridge - and an Infernal Subjugate at the far end that rapidly heals Annihilation. Kill the Subjugate first!",
-	},
-	{ name: "Eyes of War", danger: "adds", desc: "Bows down and summons 2 Devil's Gazes + 4 Burning Irises symmetrically on the arena sides, constantly firing beams at players." },
-	{
-		name: "New Sun",
-		when: "At 50% HP and again at 20% HP",
-		danger: "phase",
-		desc: "Raises both arms and summons a growing ball of light that travels down the bridge. It MUST be killed quickly or ALL players instantly die at full size. Also spawns 2 Infernal Subjugates at the far-left and far-right. Aim for the center - the hitbox is small.",
-	},
-];
-
-const MOBS = [
-	{ name: "Annihilation", lvl: "250", note: "The boss - Devil species, HP scales with party size & level" },
-	{ name: "Infernal Subjugate", lvl: "30", note: "Heals Annihilation for massive amounts - TOP PRIORITY" },
-	{ name: "Mayhem Imp", lvl: "60", note: "Imp AI - Implosion" },
-	{ name: "Burning Iris", lvl: "60", note: "Devil Eye - beam attacks, knockback immune" },
-	{ name: "Bighorn Devil", lvl: "62", note: "Incinerate, Meteor" },
-	{ name: "Magma Hulk", lvl: "65", note: "Pulverize" },
-	{ name: "Devil's Gaze", lvl: "65", note: "Devil Eye - beam attacks, knockback immune" },
-	{ name: "Caustic Phlegm", lvl: "-", note: "Jumper mob - attacks apply -25% Healing Efficiency" },
-	{ name: "New Sun", lvl: "-", note: "The growing ball of light - kill before it reaches full size" },
-];
+// Data
+import { ABILITIES, MOBS, TIPS, TRIVIA, DEATH_MESSAGES } from "../_lang/eng/annihilation.json";
 
 const CACHE_MYTHICS = [
 	{ name: "Bloodbath", cls: "Spear - Warrior" },
@@ -68,37 +23,10 @@ const EXCLUSIVE_GEAR = [
 	{ name: "Third Clarion", note: "Fabled Utility Trinket" },
 ];
 
-const TIPS = [
-	"Use crafted Scrolls 20-30 seconds before the fight, alongside other consumables.",
-	"Stay together as a team to receive supporting effects from party members.",
-	"During Cauterize Them All: move away for the first meteor volley, then closer for the next two.",
-	"Move in circles to avoid being hit by Apocalyptic Sigil.",
-	"New Sun is priority #1 - aim for its center. After it dies, switch to the Infernal Subjugates on the sides.",
-	"Infernal Subjugates must die fast - they heal Annihilation for massive amounts.",
-];
-
-const TRIVIA = [
-	"The event was originally planned to run once per week, but was changed to ~every 3 days after feedback that it was too long.",
-	'Annihilation is nicknamed "Annie" / "Anni" by the community due to its long name.',
-	'Its texture is based on raw ground ostrich meat - the word "HELL" is hidden in the muscle fibers.',
-	"It has a red bossbar, shared only with Bane of the Great Bridge, Her Majesty, Lesser Rifts and Anathema.",
-	"Lore: ~900 AP it was supposedly repelled singlehandedly by Bob; in 985 AP by the combined armies of Wynn led by Admiral Aegis; since 1000 AP it reemerges regularly.",
-	"Multiple silhouetted Annihilations can be seen in the background of The Wartorn Palace raid - it is unknown if they are the same being.",
-];
-
-const DEATH_MESSAGES = [
-	"{Player} became another casualty of War.",
-	"Hellfire burns {Player}'s corpse.",
-	"{Player} was annihilated.",
-	"{Player} fell to inevitable extinction.",
-	"{Player} was reduced to ashes.",
-	"{Player} was entirely corrupted.",
-];
-
 const DANGER_STYLE: Record<string, { border: string; text: string; tag: string; label: string }> = {
 	melee: { border: "border-rose-500/40", text: "text-rose-400", tag: "bg-rose-500/10", label: "MELEE" },
 	aoe: { border: "border-amber-500/40", text: "text-amber-400", tag: "bg-amber-500/10", label: "AOE" },
-	adds: { border: "border-fuchsia-500/40", text: "text-fuchsia-400", tag: "bg-fuchsia-500/10", label: "SUMMONS" },
+	summons: { border: "border-fuchsia-500/40", text: "text-fuchsia-400", tag: "bg-fuchsia-500/10", label: "SUMMONS" },
 	phase: { border: "border-cyan-500/40", text: "text-cyan-400", tag: "bg-cyan-500/10", label: "PHASE" },
 };
 
