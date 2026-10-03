@@ -1,13 +1,6 @@
 import { createSignal, createMemo, createEffect, For, Show, onMount } from "solid-js";
 import { globalState, setGlobalState } from "../store/itemStore";
-
-const CLASS_MAP: Record<string, string> = {
-	bow: "Archer",
-	spear: "Warrior",
-	wand: "Mage",
-	dagger: "Assassin",
-	relik: "Shaman",
-};
+import {WEP_CLASS_MAP} from "../_base"
 
 export default function AbilityTree(props: { classType: string; onHover: (node: any) => void }) {
 	const [nodes, setNodes] = createSignal<any[]>([]);
@@ -15,7 +8,7 @@ export default function AbilityTree(props: { classType: string; onHover: (node: 
 
 	const classNodes = createMemo(() => {
 		const atreeData = globalState.atree || {};
-		const className = CLASS_MAP[props.classType?.toLowerCase()] || "Archer";
+		const className = WEP_CLASS_MAP[props.classType?.toLowerCase()] || "Archer";
 		const cNodes = atreeData[className];
 		if (cNodes && Array.isArray(cNodes)) {
 			return cNodes.map((n, i) => ({ ...n, originalIdx: i }));

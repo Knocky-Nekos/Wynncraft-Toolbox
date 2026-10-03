@@ -2,6 +2,8 @@ import { createSignal, createMemo, createEffect, Show, For, onMount, onCleanup }
 import { Search, ArrowUp, ArrowDown, RotateCcw, HelpCircle, Dna, Image as ImageIcon, CaseUpper, History, Trash2, Share2, Save, Flame } from "lucide-solid";
 import { globalState } from "../store/itemStore";
 
+import {getRarityColor} from "../_base"
+
 const RARITIES = ["unique", "rare", "legendary", "fabled", "mythic"];
 const SPEEDS = ["SUPER_SLOW", "VERY_SLOW", "SLOW", "NORMAL", "FAST", "VERY_FAST", "SUPER_FAST"];
 
@@ -38,16 +40,6 @@ const resolveRarity = (item: any) => {
 	let r = String(item.rarity || item.tier || "").toLowerCase();
 	if (r === "set") return "unique";
 	return r;
-};
-
-const getRarityColor = (rarity: string) => {
-	const r = rarity.toLowerCase();
-	if (r === "unique") return "#ffff55";
-	if (r === "rare") return "#ff55ff";
-	if (r === "legendary") return "#55ffff";
-	if (r === "fabled") return "#ff5555";
-	if (r === "mythic") return "#aa00aa";
-	return "#aaaaaa";
 };
 
 // Utilities for UTC Time Management

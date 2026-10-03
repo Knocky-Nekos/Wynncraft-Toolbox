@@ -1,5 +1,5 @@
 import { createSignal, createMemo, createEffect, Show, For } from "solid-js";
-import { PawPrint, Dna, Utensils, Bookmark, Save, X, Trash2, ShieldAlert, Calculator, Info, Edit, AlertTriangle } from "lucide-solid";
+import { Dna, Utensils, Bookmark, Save, X, Trash2, ShieldAlert, Calculator, Info, Edit, AlertTriangle } from "lucide-solid";
 import { MOUNT_STATS, MAT_CATEGORIES, optimizeFeeding, getBestMaterialObj, getMaterialStats, getMountMaterials } from "../engine/MountCalc";
 import { MountSpecies, MountStat } from "../types/wynncraft";
 

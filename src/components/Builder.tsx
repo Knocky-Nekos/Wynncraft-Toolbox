@@ -1,13 +1,15 @@
 // src/components/Builder.tsx
-import { createSignal, createMemo, createEffect, Show, For, onMount } from "solid-js";
+import { createSignal, createMemo, Show, For } from "solid-js";
 import { unwrap } from "solid-js/store";
-import { Search, X, AlertTriangle, Save, CheckCircle, ChevronDown, Download, Upload } from "lucide-solid";
+import { Search, X, AlertTriangle, Save, CheckCircle, Download, Upload } from "lucide-solid";
 import { globalState, setGlobalState } from "../store/itemStore";
 import WynncraftCard from "./WynncraftCard";
 import AbilityTree from "./AbilityTree";
 import { getStatSuffix } from "./Catalogue";
 import { aggregateStats, calculateDefenses, calculateDamages, optimizeSkillPoints, isValidBuild, getSkillPointPct, levelToSkillPoints } from "../engine/WynnbuilderCalc";
 import { encodeWynnbuilderUrl, decodeWynnbuilderUrl, EQ_SLOTS, TOME_SLOTS } from "../engine/wynnbuilderEncoding";
+
+import {getRarityColor} from "../_base"
 
 export const [assignedSp, setAssignedSp] = createSignal({ str: 0, dex: 0, int: 0, def: 0, agi: 0 });
 export const [playerLevel, setPlayerLevel] = createSignal(121);
@@ -186,18 +188,6 @@ const getSlotImage = (slotType: string, item: any) => {
 	if (slotType === "guildTome") return "/wynncraft/Filter/Tome Type/guildTome.webp";
 	if (slotType === "lootrunTome") return "/wynncraft/Filter/Tome Type/lootrunTome.webp";
 	return "/wynncraft/Items/Frame/square.png";
-};
-
-const getRarityColor = (rarity: string) => {
-	const r = String(rarity || "normal").toLowerCase();
-	if (r === "unique") return "#ffff55";
-	if (r === "rare") return "#ff55ff";
-	if (r === "legendary") return "#55ffff";
-	if (r === "fabled") return "#ff5555";
-	if (r === "mythic") return "#aa00aa";
-	if (r === "set") return "#55ff55";
-	if (r === "crafted") return "#00aaaa";
-	return "#aaaaaa";
 };
 
 const formatIdName = (key: string) => {

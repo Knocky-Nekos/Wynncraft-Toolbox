@@ -102,9 +102,9 @@ function RoomCard(props: { room: Room; idx: number; primaryColor: string }) {
 		</div>
 	);
 }
-
+import {grootslangs, orphion, colossus, nameless, wartorn} from "../_lang/eng/raids.json"
 // RAID DATA
-const grootslangs: Entry = {
+const grootslangs2: Entry = {
 	id: "grootslangs",
 	name: "Nest of the Grootslangs",
 	kind: "raid",
@@ -113,7 +113,7 @@ const grootslangs: Entry = {
 	quest: "The Worm Holes",
 	cost: "1 Az Rune",
 	coords: "-1977, -5661",
-	boss: "Grootslang Wyrmling (Lv. 100)",
+	boss: "Grootslang Wyrmling",
 	description: "The first raid - a dug-out nest in the Olux Swamp ruins. Power-ups (Tier I→III) are offered after each challenge room.",
 	rooms: [
 		{
@@ -229,7 +229,7 @@ const grootslangs: Entry = {
 	],
 };
 
-const orphion: Entry = {
+const orphion2: Entry = {
 	id: "orphion",
 	name: "Orphion's Nexus of Light",
 	kind: "raid",
@@ -365,7 +365,7 @@ const orphion: Entry = {
 	],
 };
 
-const colossus: Entry = {
+const colossus2: Entry = {
 	id: "colossus",
 	name: "The Canyon Colossus",
 	kind: "raid",
@@ -507,7 +507,7 @@ const colossus: Entry = {
 	],
 };
 
-const nameless: Entry = {
+const nameless2: Entry = {
 	id: "nameless",
 	name: "The Nameless Anomaly",
 	kind: "raid",
@@ -651,7 +651,7 @@ const nameless: Entry = {
 	],
 };
 
-const wartorn: Entry = {
+const wartorn2: Entry = {
 	id: "wartorn",
 	name: "The Wartorn Palace",
 	kind: "raid",
@@ -789,7 +789,8 @@ const wartorn: Entry = {
 	],
 };
 
-const RAIDS: Entry[] = [grootslangs, orphion, colossus, nameless, wartorn];
+//const RAIDS2: Entry[] = [grootslangs, orphion, colossus, nameless, wartorn];
+const RAIDS = [grootslangs, orphion, colossus, nameless, wartorn];
 
 // UI
 export default function Raids(props: { primaryColor: string }) {
@@ -797,10 +798,10 @@ export default function Raids(props: { primaryColor: string }) {
 	const selected = createMemo(() => RAIDS.find((e) => e.id === selectedId()) || RAIDS[0]);
 
 	const roomGroups = createMemo(() => {
-		const groups: { key: string; label: string | null; rooms: { room: Room; idx: number }[] }[] = [];
-		(selected().rooms || []).forEach((room, idx) => {
+		const groups: { key: string; label: string | null; rooms: { room: any; idx: number }[] }[] = [];
+		(selected().rooms || []).forEach((room:any, idx) => {
 			const m = room.title.match(/^(Room \d+)/);
-			const key = m && room.variant ? m[1] : `solo-${idx}`;
+			const key = m && room.variants ? m[1] : `solo-${idx}`;
 			let g = groups.find((x) => x.key === key);
 			if (!g) {
 				g = { key, label: m && room.variant ? `${m[1]} - you get ONE of these at random` : null, rooms: [] };

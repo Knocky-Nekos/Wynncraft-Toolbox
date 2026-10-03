@@ -3,20 +3,16 @@ import { createSignal, createEffect, onMount, Show, For, createMemo } from "soli
 import {
 	Menu,
 	User,
-	Database,
 	RefreshCw,
 	CheckCircle,
 	Plus,
 	Download,
 	Upload,
-	Palette,
 	Image as ImageIcon,
 	Sliders,
-	Users,
 	Trash2,
 	Camera,
 	Save,
-	HardDrive,
 	FolderOpen,
 	FolderInput,
 	RotateCcw,
@@ -25,11 +21,6 @@ import {
 	X,
 	ChevronUp,
 	Flame,
-	Sword,
-	Shield,
-	Hammer,
-	PawPrint,
-	Gamepad2,
 } from "lucide-solid";
 import { globalState, loadDatabaseIntoStore } from "./store/itemStore";
 import { showToast } from "./store/toastStore";

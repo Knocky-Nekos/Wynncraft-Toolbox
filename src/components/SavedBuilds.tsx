@@ -5,6 +5,7 @@ import { loadBuildIntoBuilder } from "./Builder";
 import WynncraftCard from "./WynncraftCard";
 import { globalState } from "../store/itemStore";
 import { aggregateStats, calculateDefenses, calculateDamages } from "../engine/WynnbuilderCalc";
+import {getRarityColor} from "../_base"
 
 const getSlotImage = (slotType: string, item: any) => {
 	if (item) {
@@ -23,18 +24,6 @@ const getSlotImage = (slotType: string, item: any) => {
 	if (slotType === "necklace") return "/wynncraft/Items/Accessories/necklace.png";
 	if (slotType === "weapon") return "/wynncraft/Items/Weapons/spear.png";
 	return "/wynncraft/Items/Frame/square.png";
-};
-
-const getRarityColor = (rarity: string) => {
-	const r = String(rarity || "normal").toLowerCase();
-	if (r === "unique") return "#ffff55";
-	if (r === "rare") return "#ff55ff";
-	if (r === "legendary") return "#55ffff";
-	if (r === "fabled") return "#ff5555";
-	if (r === "mythic") return "#aa00aa";
-	if (r === "set") return "#55ff55";
-	if (r === "crafted") return "#00aaaa";
-	return "#aaaaaa";
 };
 
 const getClassName = (weaponType: string) => {
