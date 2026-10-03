@@ -22,20 +22,17 @@ export interface Entry {
 	name: string;
 	kind?: string;
 	minLevel: number;
-	recLevel?: string;
 	coords?: string;
 	quest?: string;
 	cost?: string;
 	difficulty?: string;
 	length?: string;
-	secondChance?: string;
 	players?: string;
 	boss: string;
 	description: string;
 	rooms: Room[];
-	loot?: Loot[];
-	tomes?: string[];
-	trivia?: string[];
+	tomes?: string[]; // Tomes?
+	trivia?: string[];			// TOMES?
 	rewards?: { aspects?: string; tomes?: string[]; rotating?: string[]; bags?: string[]; weapons?: string[]; accessories?: string[] };
 }
 
