@@ -1,5 +1,6 @@
 import { createSignal, createMemo, Show, For } from "solid-js";
 import { Skull, MapPin, Users, KeyRound, Gift, Shield, Info, ChevronDown, ChevronUp } from "lucide-solid";
+import {grootslangs, orphion, colossus, nameless, wartorn} from "../_lang/eng/raids.json" // Raid data
 
 export interface Box {
 	name: string;
@@ -96,8 +97,6 @@ function RoomCard(props: { room: Room; idx: number; primaryColor: string }) {
 		</div>
 	);
 }
-// Raid data
-import {grootslangs, orphion, colossus, nameless, wartorn} from "../_lang/eng/raids.json"
 
 //const RAIDS2: Entry[] = [grootslangs, orphion, colossus, nameless, wartorn];
 const RAIDS = [grootslangs, orphion, colossus, nameless, wartorn];
