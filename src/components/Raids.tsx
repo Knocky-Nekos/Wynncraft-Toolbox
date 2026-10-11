@@ -25,8 +25,6 @@ export interface Entry {
 	coords?: string;
 	quest?: string;
 	cost?: string;
-	difficulty?: string;
-	length?: string;
 	players?: string;
 	boss: string;
 	description: string;
@@ -870,7 +868,7 @@ export default function Raids(props: { primaryColor: string }) {
 
 			<div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
 				{/* LEFT: RAID LIST */}
-				<div class="xl:col-span-4 2xl:col-span-3 flex flex-col gap-1.5 xl:max-h-[calc(100vh-160px)] xl:overflow-y-auto custom-scrollbar pr-1">
+				<div class="xl:col-span-4 2xl:col-span-3 flex flex-col gap-1.5 xl:max-h-[calc(100vh-160px)] xl:overflow-y-auto custom-scrollbar pr-1"style="position: sticky; top: 0;">
 					<For each={RAIDS}>
 						{(e) => (
 							<button
@@ -926,12 +924,6 @@ export default function Raids(props: { primaryColor: string }) {
 							</Show>
 							<Show when={selected().quest}>
 								<span class="text-[10px] font-bold px-2 py-1 rounded border border-indigo-500/40 text-indigo-400 bg-indigo-500/10">Quest: {selected().quest}</span>
-							</Show>
-							<Show when={selected().difficulty}>
-								<span class="text-[10px] font-bold px-2 py-1 rounded border border-rose-500/40 text-rose-400 bg-rose-500/10">{selected().difficulty}</span>
-							</Show>
-							<Show when={selected().length}>
-								<span class="text-[10px] font-bold px-2 py-1 rounded border border-slate-600 text-slate-300 bg-slate-600/10">{selected().length}</span>
 							</Show>
 						</div>
 						<p class="text-sm text-slate-300 leading-relaxed">{selected().description}</p>
