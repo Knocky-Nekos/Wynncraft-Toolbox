@@ -107,7 +107,6 @@
 				]
 			}
 		],
-		"tomes": ["Combat Mastery", "Defensive Mastery", "Expertise", "Mysticism", "Marathon"],
 		"rewards": {
 			"aspects": "Given separately from other pulls.",
 			"tomes": ["Combat Mastery", "Defensive Mastery", "Expertise", "Mysticism", "Marathon"],
@@ -254,7 +253,6 @@
 				]
 			}
 		],
-		"tomes": ["Combat Mastery", "Expertise"],
 		"rewards": {
 			"aspects": "Given separately from other pulls.",
 			"tomes": ["Combat Mastery", "Expertise"],
@@ -386,7 +384,6 @@
 				]
 			}
 		],
-		"tomes": ["Defensive Mastery", "Mysticism", "Marathon"],
 		"rewards": {
 			"aspects": "Given separately from other pulls.",
 			"tomes": ["Defensive Mastery", "Mysticism", "Marathon"],
@@ -532,7 +529,6 @@
 				]
 			}
 		],
-		"tomes": ["Combat Mastery", "Expertise"],
 		"rewards": {
 			"aspects": "Given separately from other pulls.",
 			"tomes": ["Combat Mastery", "Expertise"],
@@ -671,7 +667,6 @@
 				]
 			}
 		],
-		"tomes": ["Defensive Mastery", "Mysticism", "Marathon"],
 		"rewards": {
 			"aspects": "Given separately from other pulls.",
 			"tomes": ["Defensive Mastery", "Mysticism", "Marathon"],
