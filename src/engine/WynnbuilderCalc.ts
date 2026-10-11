@@ -1,3 +1,5 @@
+import {WEP_CLASS_MAP} from "../_base"
+
 const num = (v: any, def = 0): number => {
 	if (typeof v === "number") return isFinite(v) ? v : def;
 	if (typeof v === "string") {
@@ -34,14 +36,6 @@ export const CLASS_DEF_STATS: Record<string, number> = {
 	spear: 1,
 	dagger: 1,
 	relik: 1.4,
-};
-
-export const WEP_TO_CLASS: Record<string, string> = {
-	dagger: "Assassin",
-	spear: "Warrior",
-	wand: "Mage",
-	bow: "Archer",
-	relik: "Shaman",
 };
 
 export const STAT_NAME_MAP: Record<string, string> = {
@@ -475,7 +469,7 @@ export function aggregateStats(
 	totals["hp"] = Math.max(5, hpBaseLvl + num(baseItemHp) + num(totals["rawHealth"]));
 
 	const weaponType = weaponStats ? String(weaponStats.subType || weaponStats.type || "").toLowerCase() : "bow";
-	const className = WEP_TO_CLASS[weaponType] || "Archer";
+	const className = WEP_CLASS_MAP[weaponType] || "Archer";
 
 	const activeSpells: Record<number, ActiveSpell> = {};
 

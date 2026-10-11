@@ -5,7 +5,7 @@ import { loadBuildIntoBuilder } from "./Builder";
 import WynncraftCard from "./WynncraftCard";
 import { globalState } from "../store/itemStore";
 import { aggregateStats, calculateDefenses, calculateDamages } from "../engine/WynnbuilderCalc";
-import {getRarityColor} from "../_base"
+import {getRarityColor, WEP_CLASS_MAP} from "../_base"
 
 const getSlotImage = (slotType: string, item: any) => {
 	if (item) {
@@ -27,8 +27,7 @@ const getSlotImage = (slotType: string, item: any) => {
 };
 
 const getClassName = (weaponType: string) => {
-	const map: any = { bow: "Archer", spear: "Warrior", wand: "Mage", dagger: "Assassin", relik: "Shaman" };
-	return map[weaponType?.toLowerCase()] || "General";
+	return WEP_CLASS_MAP[weaponType?.toLowerCase()] || "General";
 };
 
 const getWeaponIcon = (weaponType: string) => {

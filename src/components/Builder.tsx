@@ -9,7 +9,7 @@ import { getStatSuffix } from "./Catalogue";
 import { aggregateStats, calculateDefenses, calculateDamages, optimizeSkillPoints, isValidBuild, getSkillPointPct, levelToSkillPoints } from "../engine/WynnbuilderCalc";
 import { encodeWynnbuilderUrl, decodeWynnbuilderUrl, EQ_SLOTS, TOME_SLOTS } from "../engine/wynnbuilderEncoding";
 
-import {getRarityColor} from "../_base"
+import {getRarityColor, WEP_CLASS_MAP} from "../_base"
 
 export const [assignedSp, setAssignedSp] = createSignal({ str: 0, dex: 0, int: 0, def: 0, agi: 0 });
 export const [playerLevel, setPlayerLevel] = createSignal(121);
@@ -1198,7 +1198,7 @@ Sits over the icon side so the item name stays fully readable. */}
 									<For each={[0, 1, 2, 3, 4]}>
 										{(i) => {
 											const classType = () => String(globalState.activeBuild.weapon?.subType || "bow").toLowerCase();
-											const className = () => (({ bow: "Archer", spear: "Warrior", wand: "Mage", dagger: "Assassin", relik: "Shaman" }) as any)[classType()] || "Archer";
+											const className = () => (WEP_CLASS_MAP as any)[classType()] || "Archer";
 											const classAspects = () => (globalState.aspects[className()] || []) as any[];
 											const current = () => (globalState.activeAspects[i] || ["", 0]) as [string, number];
 											const currentAspectData = () => classAspects().find((a) => a.displayName === current()[0]);

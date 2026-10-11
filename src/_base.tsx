@@ -6,6 +6,7 @@ export const WEP_CLASS_MAP: Record<string, string> = {
 	wand: "Mage",
 };
 
+// Not used as far I know...
 export const CLASS_WEP_MAP: Record<string, string> = {
 	archer: "Bow",
 	assasin: "Dagger",

@@ -1,5 +1,6 @@
 // src/engine/wynnbuilderEncoding.ts
 import { globalState } from "../store/itemStore";
+import {WEP_CLASS_MAP as CLASS_BY_WEAPON} from "../_base"
 
 const B64_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-";
 const B64_MAP: Record<string, number> = {};
@@ -191,8 +192,6 @@ export const TOME_SLOTS = [
 ];
 export const ATTACK_SPEED_ORDER = ["SUPER_SLOW", "VERY_SLOW", "SLOW", "NORMAL", "FAST", "VERY_FAST", "SUPER_FAST"];
 export const WEAPON_TYPES = ["bow", "spear", "wand", "dagger", "relik"];
-
-const CLASS_BY_WEAPON: Record<string, string> = { bow: "Archer", spear: "Warrior", wand: "Mage", dagger: "Assassin", relik: "Shaman" };
 
 function mod(v: number, m: number): number {
 	return ((v % m) + m) % m;
