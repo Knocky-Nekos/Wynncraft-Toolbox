@@ -476,24 +476,6 @@ export default function Builder(props: { primaryColor: string; currentPlayer: an
 		return Object.values(activeMap);
 	});
 
-	const getPowderSpecialDesc = (name: string, level: number) => {
-		if (name === "Quake") return `Smash the ground, creating an earthquake that deals ${150 + (level - 1) * 60}% Earth damage to enemies in a radius.`;
-		if (name === "Chain Lightning") return `Shoots a lightning bolt that chains between enemies, dealing ${100 + (level - 1) * 50}% Thunder damage.`;
-		if (name === "Curse") return `Curses enemies, increasing the damage they take by ${90 + (level - 1) * 20}% for ${5 + (level - 1)} seconds.`;
-		if (name === "Courage") return `Grants +${50 + level * 15}% damage and defense for a short duration.`;
-		if (name === "Wind Prison") return `Traps an enemy in a vortex, dealing ${250 + (level - 1) * 100}% Air damage and launching them upwards.`;
-		return "Powder special effect.";
-	};
-
-	const getMajorIdDesc = (id: string) => {
-		const db = unwrap(globalState.majid) || {};
-		const cleanId = id.toLowerCase().replace(/[^a-z0-9]/g, "");
-		const safeId = Object.keys(db).find((k) => k.toLowerCase().replace(/[^a-z0-9]/g, "") === cleanId);
-		let desc = "No description available.";
-		if (safeId && db[safeId] && db[safeId].description) desc = db[safeId].description;
-		return formatWynnText(desc);
-	};
-
 	const equippedToggleableSpecials = createMemo(() => {
 		const equipped = getActivePowderSpecialsList();
 		const toggleable: { name: string; desc: string; color: string }[] = [];
