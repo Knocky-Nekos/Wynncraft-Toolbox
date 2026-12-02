@@ -21,6 +21,18 @@ Small project for Wynncraft.
 - (Optional) Add your Wynncraft API key
 - Explore, learn, calculate, enjoy!
 
+## I don't trust random files
+
+It's alright, you can simply build it yourself!
+
+0. Make sure [nodeJS](https://nodejs.org/en) is installed on the computer.
+
+1. Open terminal in Wynncraft-Toolbox folder, type:`npm install`
+
+2. After that finishes, type `npm run build:win` for Windows or `npm run build:linux` for Linux.
+
+3. Now you have the application in dist-electron folder
+
 ### Credits
 
 - NyanekoNNK - Main programmer( with vibecoding) and "Graphic design is my passion"
