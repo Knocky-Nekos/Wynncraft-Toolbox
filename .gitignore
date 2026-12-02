@@ -2,6 +2,3 @@
 node_modules
 dist
 dist-electron
-
-# Fuck this
-package-lock.json
