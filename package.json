@@ -19,6 +19,7 @@
     "directories": {
       "output": "dist-electron"
     },
+    "electronLanguages": "en-US",
     "win": {
       "target": [
         "portable"
@@ -33,7 +34,16 @@
     },
     "portable": {
       "requestExecutionLevel": "user"
-    }
+    },
+    "files": [
+			"!.git/*",
+			"!stats.html",
+			"!1-INSTALL.bat",
+			"!2-BUILD.bat",
+			"!3-DEV.bat",
+			"!tsconfig.*",
+			"!*.config.js"
+		]
   },
   "dependencies": {
     "electron-serve": "^3.0.1",
