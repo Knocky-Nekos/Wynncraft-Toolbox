@@ -27,7 +27,7 @@ import Characters from './components/Characters';
 import Guild from './components/Guild';
 import WynnAccount from './components/WynnAccount';
 
-const APP_VERSION = '1.0.0'; // keep in sync with package.json
+const APP_VERSION = '1.0.1'; // keep in sync with package.json
 const defaultTheme: Theme = { primaryColor: '#4f46e5', bgImage: '', bgBlur: 8 };
 
 const splash = (pct: number, label: string) => {

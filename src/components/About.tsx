@@ -29,7 +29,7 @@ interface Person {
 
 const TEAM: Person[] = [
   { name: 'NyanekoNNK', role: 'Design & Development', detail: 'The app itself and the design.', color: '#ff399f', img: '/About/Nyaneko.png' },
-  { name: 'Diamond Coder', role: 'Development Help / Testing', detail: 'A lot of testing and ideas for the app.', color: '#d028ff', img: '/About/Diamond.png' },
+  { name: 'Diamond Coder', role: 'Testing / Helper / Minimal programming', detail: 'A lot of testing and ideas for the app. Did some hotfixes and makes the Linux build', color: '#d028ff', img: '/About/Diamond.png' },
   { name: 'Knocky Nekos [KoNe]', role: 'Guild', detail: 'The whole guild for emotional support <3 JOIN KONE!', color: '#51ff0c', img: '/About/KoNe.png' }
 ];
 
@@ -40,6 +40,16 @@ const THANKS: string[] = [
 ];
 
 const CHANGELOG: { version: string; date: string; title: string; items: string[] }[] = [
+  {
+    version: '1.0.1', date: '2026/12/02', title: 'Some fixes and Linux',
+    items: [
+      "Added Linux build",
+      "Builds and source code is now vailable on Github!",
+      "Fixed guild and player refresh buttons not working",
+      "Made Windows build smaller ( ~83MB -> ~68MB )",
+      "Note: we know Linux size significantly large, plus no icons. That will maybe fixed later."
+    ]
+  },
   {
     version: '1.0.0', date: '2026/12/01', title: 'First release',
     items: [
@@ -148,7 +158,7 @@ const PersonCard = (p: { person: Person; delay: number }) => {
 
 export default function About(props: {
   primaryColor: string;
-  appVersion?: string;
+  appVersion: string;
   dbStatus?: any;
   scope?: any;
 }) {
@@ -161,7 +171,7 @@ export default function About(props: {
 
   const copyBuildInfo = () => {
     const lines = [
-      `${APP_NAME} v${props.appVersion || '1.0.0'}`,
+      `${APP_NAME} v${props.appVersion}`,
       `Game data: ${dataVersion()}`,
       `Engine commit: ${engineCommit()}`,
       `Database updated: ${lastUpdated()}`,
@@ -208,7 +218,7 @@ export default function About(props: {
             <div class="flex flex-wrap gap-2 mt-4">
               <span class="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg border"
                 style={{ color: P(), 'border-color': `${P()}55`, background: `${P()}14` }}>
-                <Star size={11} /> v{props.appVersion || '1.0.0'}
+                <Star size={11} /> v{props.appVersion}
               </span>
               <span class="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300">
                 <Database size={11} /> Data {dataVersion()}
@@ -276,7 +286,7 @@ export default function About(props: {
         <div class="xl:col-span-5">
           <Panel title="Build Information" icon={<Info size={15} />} accent="#34d399" delay={260}
             note="Your installed versions right now">
-            {infoRow('App version', `v${props.appVersion || '1.0.0'}`, '#ffffff')}
+            {infoRow('App version', `v${props.appVersion}`, '#ffffff')}
             {infoRow('Game data', dataVersion(), '#ffaa00')}
             {infoRow('Engine commit', engineCommit(), '#22d3ee')}
             {infoRow('Engine files', props.scope ? `${props.scope.engineFiles} (${fmtBytes(props.scope.engineBytes || 0)})` : '-', '#55ff55')}
@@ -326,7 +336,7 @@ export default function About(props: {
       </div>
 
       <div class="flex items-center justify-center gap-2 pt-1 text-[9px] font-black uppercase tracking-[0.28em] text-slate-700">
-        <Heart size={11} /> {APP_NAME} v{props.appVersion || '1.0.0'} · thank you for using it
+        <Heart size={11} /> {APP_NAME} v{props.appVersion} · thank you for using it
       </div>
     </div>
   );

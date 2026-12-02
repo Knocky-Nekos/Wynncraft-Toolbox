@@ -960,7 +960,7 @@ export default function Dashboard(props: {
       </div>
 
       <div class="flex items-center justify-center gap-2 pt-1 text-[9px] font-black uppercase tracking-[0.28em] text-slate-700">
-        <Sparkles size={11} /> Wynncraft Toolbox {props.appVersion || '1.0.0'} · everything stored locally
+        <Sparkles size={11} /> Wynncraft Toolbox {props.appVersion} · everything stored locally
       </div>
     </div>
   );
