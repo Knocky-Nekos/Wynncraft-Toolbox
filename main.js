@@ -1,6 +1,7 @@
 // main.js
 import { app, BrowserWindow, ipcMain, protocol, net, shell } from 'electron';
 import path from 'path';
+import os from "os";
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
 import {
@@ -175,6 +176,12 @@ const createWindow = () => {
       devTools: isDev
     },
   });
+  // There is also Darwin for macOS
+	if (os.type() == "Linux") {
+		mainWindow.setIcon(path.join(__dirname, "public/icon.png"));
+	} else if (os.type() == "Windows_NT") {
+		mainWindow.setIcon(path.join(__dirname, "public/icon.ico"));
+	}
 
   blockDevtoolsShortcuts(mainWindow.webContents);
 
