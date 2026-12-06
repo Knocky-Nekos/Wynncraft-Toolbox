@@ -31,7 +31,7 @@
       "target": [
         "AppImage"
       ],
-      "icon": "public/icon.png",
+      "icon": "public/icon.ico",
       "category": "System"
     },
     "portable": {
@@ -44,7 +44,9 @@
 			"!2-BUILD.bat",
 			"!3-DEV.bat",
 			"!tsconfig.*",
-			"!*.config.js"
+			"!*.config.js",
+      "!*.config.ts",
+      "!readme.md"
 		]
   },
   "dependencies": {

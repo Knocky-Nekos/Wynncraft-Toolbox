@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, protocol, net, shell } from 'electron';
 import path from 'path';
+import os from "os";
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
 import {
@@ -86,91 +87,114 @@ if (details.isMainFrame) { try { shell.openExternal(url); } catch (e) { } }
 contents.on('will-prevent-unload', (event) => { event.preventDefault(); });
 });
 function blockDevtoolsShortcuts(webContents) {
-webContents.on('before-input-event', (event, input) => {
-if (input.type !== 'keyDown') return;
-const key = String(input.key || '').toLowerCase();
-const ctrl = input.control || input.meta;
-const shift = input.shift;
-const alt = input.alt;
-if (key === 'f12') { event.preventDefault(); return; }
-if (ctrl && shift && (key === 'i' || key === 'j' || key === 'c')) { event.preventDefault(); return; }
-if (ctrl && alt && (key === 'i' || key === 'j' || key === 'c')) { event.preventDefault(); return; }
-if (ctrl && !shift && key === 'u') { event.preventDefault(); }
-});
+  webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    const key = String(input.key || '').toLowerCase();
+    const ctrl = input.control || input.meta;
+    const shift = input.shift;
+    const alt = input.alt;
+    if (key === 'f12') { event.preventDefault(); return; }
+    if (ctrl && shift && (key === 'i' || key === 'j' || key === 'c')) { event.preventDefault(); return; }
+    if (ctrl && alt && (key === 'i' || key === 'j' || key === 'c')) { event.preventDefault(); return; }
+    if (ctrl && !shift && key === 'u') { event.preventDefault(); }
+  });
 }
+
 function setSplash(pct, label) {
-if (!splashWindow || splashWindow.isDestroyed()) return;
-const p = Number(pct) || 0;
-const l = String(label || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-splashWindow.webContents.executeJavaScript(`window.__splash && window.__splash(${p}, '${l}');`, true).catch(() => { });
+  if (!splashWindow || splashWindow.isDestroyed()) return;
+  const p = Number(pct) || 0;
+  const l = String(label || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  splashWindow.webContents.executeJavaScript(`window.__splash && window.__splash(${p}, '${l}');`, true).catch(() => { });
 }
+
 function closeSplash() {
-if (splashClosed) return;
-splashClosed = true;
-if (splashWindow && !splashWindow.isDestroyed()) splashWindow.close();
-splashWindow = null;
+  if (splashClosed) return;
+  splashClosed = true;
+  if (splashWindow && !splashWindow.isDestroyed()) splashWindow.close();
+  splashWindow = null;
 }
+
 function revealMain() {
-if (mainReady) return;
-mainReady = true;
-setSplash(100, 'Ready');
-setTimeout(() => {
-closeSplash();
-if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); }
-}, 220);
+  if (mainReady) return;
+  mainReady = true;
+  setSplash(100, 'Ready');
+  setTimeout(() => {
+    closeSplash();
+    if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); }
+  }, 220);
 }
+
 function createSplash() {
-splashWindow = new BrowserWindow({
-width: 480, height: 330, frame: false, resizable: false, movable: true,
-show: false, alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#080b14',
-webPreferences: { nodeIntegration: false, contextIsolation: true, devTools: false }
-});
-splashWindow.once('ready-to-show', () => { if (!splashClosed) splashWindow.show(); });
-if (isDev) splashWindow.loadURL('http://localhost:5173/splash.html');
-else splashWindow.loadURL('app://-/splash.html');
-setSplash(6, 'Starting up…');
+  splashWindow = new BrowserWindow({
+    width: 480, height: 330, frame: false, resizable: false, movable: true,
+    show: false, alwaysOnTop: true, skipTaskbar: true, backgroundColor: '#080b14',
+    webPreferences: { nodeIntegration: false, contextIsolation: true, devTools: false }
+  });
+  splashWindow.once('ready-to-show', () => { if (!splashClosed) splashWindow.show(); });
+  if (isDev) splashWindow.loadURL('http://localhost:5173/splash.html');
+  else splashWindow.loadURL('app://-/splash.html');
+  setSplash(6, 'Starting up…');
 }
+
 const createWindow = () => {
-mainWindow = new BrowserWindow({
-width: 1280, height: 800, minWidth: 900, minHeight: 600,
-title: 'Wynncraft Toolbox', autoHideMenuBar: true, show: false, backgroundColor: '#020617',
-webPreferences: {
-nodeIntegration: false,
-contextIsolation: true,
-nodeIntegrationInSubFrames: true,
-preload: path.join(__dirname, 'preload.js'),
-devTools: isDev
-},
-});
-blockDevtoolsShortcuts(mainWindow.webContents);
-const failsafe = setTimeout(() => revealMain(), 30000);
-mainWindow.once('closed', () => { clearTimeout(failsafe); mainWindow = null; });
-if (isDev) { mainWindow.loadURL('http://localhost:5173'); mainWindow.webContents.openDevTools(); }
-else { mainWindow.loadURL('app://-/'); }
+  mainWindow = new BrowserWindow({
+    width: 1280, height: 800, minWidth: 900, minHeight: 600,
+    title: 'Wynncraft Toolbox', autoHideMenuBar: true, show: false, backgroundColor: '#020617',
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      // REQUIRED: lets preload.js run inside the hidden engine iframes too, so
+      // their alert/confirm/prompt are replaced BEFORE the engine's own scripts
+      // execute. Without this the old-link "update this build?" box is a real
+      // OS modal and the calculator can never recover.
+      nodeIntegrationInSubFrames: true,
+      preload: path.join(__dirname, 'preload.js'),
+      devTools: isDev
+    },
+  });
+  // There is also Darwin for macOS
+	if (os.type() == "Linux") {
+		mainWindow.setIcon(path.join(__dirname, "public/icon.png"));
+	} else if (os.type() == "Windows_NT") {
+		mainWindow.setIcon(path.join(__dirname, "public/icon.ico"));
+	}
+
+  blockDevtoolsShortcuts(mainWindow.webContents);
+
+  const failsafe = setTimeout(() => revealMain(), 30000);
+  mainWindow.once('closed', () => { clearTimeout(failsafe); mainWindow = null; });
+
+  if (isDev) { mainWindow.loadURL('http://localhost:5173'); mainWindow.webContents.openDevTools(); }
+  else { mainWindow.loadURL('app://-/'); }
 };
+
 app.whenReady().then(() => {
-writeEnginePathHint();
-protocol.handle('app', async (request) => {
-const u = new URL(request.url);
-let pathname = normalizeUrlPath(decodeURIComponent(u.pathname));
-if (pathname === '/' || pathname === '') pathname = '/index.html';
-const clean = pathname.replace(/^\/+/, '');
-if (ENGINE_PREFIXES.some(p => clean.startsWith(p))) {
-const engineDir = await getEngineDir();
-const file = resolveEngineFile(engineDir, clean);
-if (!file) return new Response('Engine file missing: ' + pathname, { status: 404 });
-if (!path.extname(file)) {
-const data = await fs.promises.readFile(file);
-return new Response(data, { headers: { 'Content-Type': 'text/javascript' } });
-}
-return net.fetch(pathToFileURL(file).toString());
-}
-const file = safeJoin(path.join(__dirname, 'dist'), clean);
-if (!file || !fs.existsSync(file)) return new Response('Not found: ' + pathname, { status: 404 });
-return net.fetch(pathToFileURL(file).toString());
-});
-createSplash();
-createWindow();
+  writeEnginePathHint();
+
+  protocol.handle('app', async (request) => {
+    const u = new URL(request.url);
+    let pathname = normalizeUrlPath(decodeURIComponent(u.pathname));
+    if (pathname === '/' || pathname === '') pathname = '/index.html';
+    const clean = pathname.replace(/^\/+/, '');
+
+    if (ENGINE_PREFIXES.some(p => clean.startsWith(p))) {
+      const engineDir = await getEngineDir();
+      const file = resolveEngineFile(engineDir, clean);
+      if (!file) return new Response('Engine file missing: ' + pathname, { status: 404 });
+      if (!path.extname(file)) {
+        const data = await fs.promises.readFile(file);
+        return new Response(data, { headers: { 'Content-Type': 'text/javascript' } });
+      }
+      return net.fetch(pathToFileURL(file).toString());
+    }
+
+    const file = safeJoin(path.join(__dirname, 'dist'), clean);
+    if (!file || !fs.existsSync(file)) return new Response('Not found: ' + pathname, { status: 404 });
+    return net.fetch(pathToFileURL(file).toString());
+  });
+
+  createSplash();
+  createWindow();
 });
 // IPC
 ipcMain.handle('wynncraft:splash-progress', (e, pct, label) => { setSplash(pct, label); return true; });
