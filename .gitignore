@@ -2,3 +2,6 @@
 node_modules
 dist
 dist-electron
+
+# Auto generated
+.wb-engine-path.json

@@ -1,7 +1,3 @@
-// src/engine/wynnbuilderEncoding.ts
-// Pure codecs only - no hidden engine, no iframe, no side effects.
-// Craft links are encoded/decoded locally. Gear build links are handled by
-// wbEngine (read-only import), so this module only needs to RECOGNISE them.
 const B64_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-";
 const B64_MAP: Record<string, number> = {};
 for (let i = 0; i < B64_ALPHABET.length; i++) B64_MAP[B64_ALPHABET[i]] = i;
@@ -110,12 +106,6 @@ export function flatCount(data: any): number {
   return data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data).length : 0;
 }
 
-// ---------------------------------------------------------------------------
-// LINK TYPE DETECTION (pure, no engine).
-// Craft links: first bit 0 (v2) or a leading '1' (legacy).
-// Gear build links: first 6 bits carry a data version greater than 11.
-// Used so Crafting can give a helpful message instead of a vague error.
-// ---------------------------------------------------------------------------
 export function extractHash(urlOrHash: string): string {
   let p = String(urlOrHash || '').trim();
   if (p.includes('#')) p = p.slice(p.indexOf('#') + 1);
@@ -131,7 +121,6 @@ export function looksLikeBuildHash(urlOrHash: string): boolean {
   return first > 11;
 }
 
-// ============================ CRAFT LINK ============================
 const CRAFT_LINK = {
   ATK_SPD: { SLOW: 0, NORMAL: 1, FAST: 2 } as Record<string, number>,
   ATK_SPD_ID: ['SLOW', 'NORMAL', 'FAST'],
@@ -157,11 +146,19 @@ export function powderWbIdToName(id: number): string | null {
   return `${POWDER_ELEMENT_NAMES[Math.floor(pid / 7)]} ${POWDER_ROMAN[pid % 7]} Powder`;
 }
 
+const normName = (s: any) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// Exact match first, then a normalized fallback so legacy / API-spelled names
+// still resolve to the engine's ingredient id (never silently becomes empty).
 function wbIngredientNameToId(wbIngs: any, name: string): number | null {
   const powderId = parsePowderName(name);
   if (powderId !== null) return powderId;
-  const found = normalizeWbEntries(wbIngs).find((x: any) => x && (x.displayName === name || x.name === name));
-  return found && typeof found.id === 'number' ? found.id : null;
+  const entries = normalizeWbEntries(wbIngs);
+  const exact = entries.find((x: any) => x && (x.displayName === name || x.name === name));
+  if (exact && typeof exact.id === 'number') return exact.id;
+  const n = normName(name);
+  const fuzzy = entries.find((x: any) => x && (normName(x.displayName) === n || normName(x.name) === n));
+  return fuzzy && typeof fuzzy.id === 'number' ? fuzzy.id : null;
 }
 
 function wbIngredientIdToName(wbIngs: any, id: number): string | null {
@@ -266,7 +263,6 @@ export function decodeCraftUrl(urlOrHash: string, wbIngs: any, wbRecipes: any): 
   return finishCraftDecode(ings, wbRecipe, [mat1, mat2], atkSpd);
 }
 
-// ============================ TOOLBOX LINK ============================
 export function encodeToolboxUrl(data: any, type: 'craft' | 'build'): string {
   try { return `wynncrafttoolbox://${type}/${btoa(unescape(encodeURIComponent(JSON.stringify(data))))}`; }
   catch (e) { return ''; }

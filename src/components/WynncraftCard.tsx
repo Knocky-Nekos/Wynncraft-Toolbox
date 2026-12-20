@@ -1,10 +1,13 @@
-// src/components/WynncraftCard.tsx
-// Item card renderer. Identification names are always spelled out in full
-// (Loot Quality, Thunder Defence…) and descriptions render as real formatting.
 import { Show, For, createMemo } from 'solid-js';
 import { globalState } from '../store/itemStore';
 import { getStatSuffix } from './Catalogue';
 import { idLabel, majorLabel, formatWynnHtml } from '../engine/wynnText';
+import {
+  ELEMENTS, readAttackSpeed, readDamage, readDamageLow, readHealth, readHealthLow,
+  readDefence, readDurability, readPowderSlots, readLevel, readDps
+} from '../engine/itemNormalize';
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
 const RARITY_THEMES: Record<string, { main: string; shadow: string; tag1: string; tag2: string; border: string; req: string; grad: string }> = {
   normal: { main: 'rgb(252, 252, 252)', shadow: 'rgb(68, 68, 68)', tag1: 'rgb(252, 252, 252)', tag2: 'rgb(252, 252, 252)', border: 'normal', req: 'unique', grad: 'rgba(252, 252, 252, 0.25)' },
@@ -19,10 +22,7 @@ const RARITY_THEMES: Record<string, { main: string; shadow: string; tag1: string
 };
 
 const INGREDIENT_STAR_COLORS: Record<number, string> = {
-  0: 'rgb(170, 170, 170)',
-  1: 'rgb(255, 170, 0)',
-  2: 'rgb(170, 0, 170)',
-  3: 'rgb(0, 170, 170)'
+  0: 'rgb(170, 170, 170)', 1: 'rgb(255, 170, 0)', 2: 'rgb(170, 0, 170)', 3: 'rgb(0, 170, 170)'
 };
 
 const REVERSED_IDS = new Set([
@@ -31,6 +31,8 @@ const REVERSED_IDS = new Set([
   'spPct1', 'spPct2', 'spPct3', 'spPct4', 'spRaw1', 'spRaw2', 'spRaw3', 'spRaw4',
   'sprintRegenCost', 'rawSprintRegenCost'
 ]);
+
+const MAJOR_FIELDS = ['majorIds', 'majorIDs', 'majorId', 'majorID', 'majors', 'majorIdentifications'];
 
 const setLookupMap = createMemo(() => {
   const map = new Map<string, string[]>();
@@ -46,14 +48,13 @@ const setLookupMap = createMemo(() => {
   return map;
 });
 
-// Kept for compatibility - now a safe, correct formatter.
 export const formatWynnText = (text: string) => formatWynnHtml(text);
 
-// Full readable name; the trailing " %" is dropped when the suffix shows it.
 const labelFor = (key: string): string => {
   const raw = idLabel(key);
   return getStatSuffix(key) === '%' ? raw.replace(/\s%$/, '') : raw;
 };
+
 const labelSize = (label: string, base = 16): number =>
   label.length > 30 ? base - 4 : label.length > 24 ? base - 3 : label.length > 18 ? base - 2 : base;
 
@@ -72,18 +73,14 @@ const getSpeedText = (speed: string) => {
 };
 
 const getDpsText = (item: any) => {
-  if (item.dpsRange) return item.dpsRange;
-  if (item.averageDps) return item.averageDps;
-  if (item.dps) return item.dps;
-  const dmg = item.base?.baseDamage || item.base?.damage || item.damage;
-  if (typeof dmg === 'object' && dmg !== null) {
-    if (dmg.min !== undefined && dmg.max !== undefined) {
-      if (dmg.min === dmg.max) return `${dmg.min}`;
-      return `${dmg.min}-${dmg.max}`;
-    }
-    if (dmg.min !== undefined) return `${dmg.min}`;
+  const info = readDps(item);
+  if (info) {
+    if (info.range) return info.range;
+    return String(Math.round(info.average));
   }
-  return dmg || '0';
+  const p = readDamage(item, 'neutral');
+  if (p && (p.min !== 0 || p.max !== 0)) return p.min === p.max ? `${p.min}` : `${p.min}-${p.max}`;
+  return '0';
 };
 
 const getTypeDetails = (item: any, isIngredient?: boolean) => {
@@ -176,10 +173,15 @@ const getItemOnlyIds = (item: any): [string, any][] => {
   return res;
 };
 
-const getMajorIds = (majorIds: any): [string, any][] => {
-  if (!majorIds) return [];
-  if (Array.isArray(majorIds)) return majorIds.map(id => [String(id), ''] as [string, any]);
-  if (typeof majorIds === 'object') return Object.entries(majorIds);
+const getMajorIds = (item: any): [string, any][] => {
+  for (const field of MAJOR_FIELDS) {
+    const m = item?.[field];
+    if (!m) continue;
+    if (Array.isArray(m)) return m.map((id: any) => [String(id), ''] as [string, any]);
+    if (m instanceof Set) return Array.from(m).map(id => [String(id), ''] as [string, any]);
+    if (typeof m === 'object') return Object.entries(m);
+    if (typeof m === 'string' && m.trim()) return [[m, '']];
+  }
   return [];
 };
 
@@ -200,27 +202,53 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
   const item = () => props.item;
   const isIngredient = () => props.isIngredient;
   const rawItemName = () => String(item().displayName || item().name || item().internalName || 'Unknown Item');
+  const prettyName = () => String(item().prettyName || rawItemName());
+  const isTome = () => {
+    const t = String(item().type || '').toLowerCase();
+    const s = String(item().subType || '').toLowerCase();
+    return t === 'tome' || s.includes('tome');
+  };
+  // Tomes: clean name, no "Ascended" prefix, no star garbage.
+  const headerName = () => isTome()
+    ? String(item().cleanName || rawItemName()).replace(/[֎Ö\uFFFD]/g, '').trim()
+    : prettyName();
+  const isAscended = () => !!item().ascended && !isTome();
+  const ascensionLevel = () => Number(item().ascensionLevel || 0);
+  const ascensionTag = () => 'ASCENDED' + (ascensionLevel() > 1 ? ' ' + (ROMAN[ascensionLevel() - 1] || ascensionLevel()) : '');
   const typeInfo = () => getTypeDetails(item(), isIngredient());
-
   const allSets = () => {
     const name = rawItemName();
     const dynamicSets = setLookupMap().get(name) || [];
     return Array.from(new Set([...(item().sets || []), ...(item().set ? [item().set] : []), ...dynamicSets]));
   };
-
-  const isSet = () => !isIngredient() && allSets().length > 0;
+  const isSet = () => !isIngredient() && !isTome() && allSets().length > 0;
   const rawRarity = () => String(item().rarity || item().tier || 'normal').toLowerCase();
   const itemRarity = () => isSet() ? 'set' : rawRarity();
   const rarityTheme = () => RARITY_THEMES[rawRarity()] || RARITY_THEMES['normal'];
   const theme = () => isIngredient() ? RARITY_THEMES['ingredient'] : (RARITY_THEMES[itemRarity()] || RARITY_THEMES['normal']);
-  const isUntradable = () => item().restriction === 'untradable';
-  const healthVal = () => item().base?.baseHealth || item().health || item().rawHealth;
-  const healthLow = () => item().base?.baseHealthLow;
-  const level = () => item().requirements?.level || item().level || 0;
+  const isUntradable = () => {
+    const r = String(item().restriction || item().restrictions || '').toLowerCase();
+    return r === 'untradable';
+  };
+  const healthVal = () => readHealth(item());
+  const healthLow = () => readHealthLow(item());
+  const level = () => readLevel(item());
+  const powderSlots = () => readPowderSlots(item());
+  const durability = () => readDurability(item());
   const skills = () => Array.isArray(item().requirements?.skills) ? item().requirements.skills : (Array.isArray(item().skills) ? item().skills : []);
-  const atkSpeed = () => item().base?.baseAttackSpeed || item().attackSpeed || item().baseAttackSpeed;
-
+  const atkSpeed = () => readAttackSpeed(item());
+  const classReq = () => item().classRequirement || item().requirements?.classRequirement || '';
+  const anyDamage = () => ELEMENTS.some((el: any) => { const p = readDamage(item(), el); return !!p && (p.min !== 0 || p.max !== 0); });
+  const anyDefence = () => ELEMENTS.some((el: any) => el !== 'neutral' && (readDefence(item(), el) || 0) !== 0);
+  const hasBaseBlock = () => typeInfo().isWeapon
+    ? (getDpsText(item()) !== '0' || !!atkSpeed() || anyDamage())
+    : anyDefence();
   const baseElements = () => {
+    // Tomes have no elemental affinity - never show an element badge.
+    if (isTome()) return [];
+    if (Array.isArray(item().elements) && item().elements.length > 0) {
+      return item().elements.map((e: any) => String(e).toLowerCase());
+    }
     const arr: string[] = [];
     const req = item().requirements || {};
     if ((req.strength || 0) > 0) arr.push('earth');
@@ -232,12 +260,11 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
     return arr;
   };
 
-  const renderDmg = (iconImg: string, val: any, low?: any) => {
+  const renderDmg = (iconImg: string, val: { min: number; max: number } | null, low?: { min: number; max: number } | null) => {
     if (!val) return null;
-    const min = val.min !== undefined ? val.min : val;
-    const max = val.max !== undefined ? val.max : val;
+    const { min, max } = val;
     if (min === 0 && max === 0) return null;
-    const text = low ? `${low.min}-${low.max}→${min}-${max}` : (min === max ? `${min}` : `${min}-${max}`);
+    const text = low ? `${low.min}-${low.max}\u2192${min}-${max}` : (min === max ? `${min}` : `${min}-${max}`);
     return (
       <div class="flex flex-row items-center justify-start mr-[16px] mb-[4px]">
         <img src={`/wynncraft/Items/Element/${iconImg}.png`} decoding="async" style={{ width: "16px", height: "16px", "image-rendering": "pixelated", "object-fit": "contain", "margin-right": "6px" }} />
@@ -248,10 +275,10 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
     );
   };
 
-  const renderDef = (iconImg: string, val: any) => {
-    if (!val) return null;
+  const renderDef = (iconImg: string, val: number | null) => {
+    if (val === null || val === undefined) return null;
     const num = Number(val);
-    if (num === 0) return null;
+    if (!isFinite(num) || num === 0) return null;
     return (
       <div class="flex flex-row items-center justify-start mr-[16px] mb-[4px]">
         <img src={`/wynncraft/Items/Element/${iconImg}.png`} decoding="async" style={{ width: "16px", height: "16px", "image-rendering": "pixelated", "object-fit": "contain", "margin-right": "6px" }} />
@@ -340,32 +367,12 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
     <div
       class="relative flex flex-col shadow-2xl h-fit font-wynncraft"
       style={{
-        "color": "rgb(252, 252, 252)",
-        "letter-spacing": "0.5px",
-        "width": "100%",
-        "box-sizing": "border-box",
-        "content-visibility": "auto",
-        "contain": "style layout"
+        "color": "rgb(252, 252, 252)", "letter-spacing": "0.5px", "width": "100%",
+        "box-sizing": "border-box", "content-visibility": "auto", "contain": "style layout"
       }}
     >
-      <div
-        class="absolute z-0"
-        style={{
-          "top": "8px", "bottom": "3px", "left": "10px", "right": "10px",
-          "background": `linear-gradient(180deg, #050404 0%, ${theme().grad} 100%)`,
-          "border-radius": "4px"
-        }}
-      />
-      <div
-        class="absolute inset-0 z-10 pointer-events-none"
-        style={{
-          "border-style": "solid",
-          "border-width": "53px 22px",
-          "border-image": `url('/wynncraft/Items/Border/${theme().border === 'normal' ? 'unique' : theme().border}.webp') 25 10 / 53px 22px / 0px stretch`,
-          "image-rendering": "pixelated"
-        }}
-      />
-
+      <div class="absolute z-0" style={{ "top": "8px", "bottom": "3px", "left": "10px", "right": "10px", "background": `linear-gradient(180deg, #050404 0%, ${theme().grad} 100%)`, "border-radius": "4px" }} />
+      <div class="absolute inset-0 z-10 pointer-events-none" style={{ "border-style": "solid", "border-width": "53px 22px", "border-image": `url('/wynncraft/Items/Border/${theme().border === 'normal' ? 'unique' : theme().border}.webp') 25 10 / 53px 22px / 0px stretch`, "image-rendering": "pixelated" }} />
       <div class="relative z-20 flex flex-col px-[28px] pt-[32px] pb-[46px] h-full w-full">
         {/* HEADER */}
         <div class="flex flex-row gap-[10px] mb-[12px] items-center">
@@ -377,16 +384,21 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
           </div>
           <div class="flex flex-col justify-center min-w-0 flex-1">
             <span class="block leading-tight break-words whitespace-normal font-wynncraft" style={{ color: isIngredient() ? INGREDIENT_STAR_COLORS[getIngredientTier(item())] || INGREDIENT_STAR_COLORS[0] : theme().main, "text-shadow": `${isIngredient() ? 'rgba(0,0,0,0.8)' : theme().shadow} 2px 2px 0px`, "font-size": "20px", "margin-bottom": "4px" }}>
-              {rawItemName()}
+              {headerName()}
             </span>
             <div class="flex flex-row flex-wrap gap-[5px] uppercase font-bold font-five" style={{ "font-size": "10px", "line-height": "14px" }}>
+              <Show when={isAscended()}>
+                <div style={{ "background-color": "rgb(255, 170, 0)", "color": "#000", padding: "2px 5px", "border-radius": "1px", "box-shadow": "0 0 8px rgba(255,170,0,0.5)" }}>
+                  {ascensionTag()}
+                </div>
+              </Show>
               <Show when={isSet()}>
                 <div style={{ "background-color": theme().main, "color": "#000", padding: "2px 5px", "border-radius": "1px" }}>
                   {allSets()[0]} SET
                 </div>
               </Show>
               <div style={{ "background-color": isIngredient() ? INGREDIENT_STAR_COLORS[getIngredientTier(item())] || INGREDIENT_STAR_COLORS[0] : rarityTheme().tag1, "color": isIngredient() ? "#000" : (rawRarity() === 'mythic' ? '#fff' : '#000'), "padding": "2px 5px", "border-radius": "1px" }}>
-                {isIngredient() ? (getIngredientTier(item()) > 0 ? "★".repeat(getIngredientTier(item())) : "☆") : rawRarity()}
+                {isIngredient() ? (getIngredientTier(item()) > 0 ? "\u2605".repeat(getIngredientTier(item())) : "\u2606") : rawRarity()}
               </div>
               <div style={{ "background-color": theme().tag2, "color": "#000", padding: "2px 5px", "border-radius": "1px" }}>
                 {typeInfo().displayType}
@@ -431,13 +443,12 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
               </div>
             </Show>
             <Show when={level() > 0 || skills().length > 0}>{divider()}</Show>
-
-            <Show when={getItemOnlyIds(item()).length > 0 || (item().consumableOnlyIDs && (item().consumableOnlyIDs.duration !== 0 || item().consumableOnlyIDs.charges !== 0))}>
+            <Show when={getItemOnlyIds(item()).length > 0 || durability() !== null || (item().consumableOnlyIDs && (item().consumableOnlyIDs.duration !== 0 || item().consumableOnlyIDs.charges !== 0))}>
               <div class="flex flex-col w-full gap-y-[4px]">
-                <Show when={item().itemOnlyIDs && item().itemOnlyIDs.durabilityModifier !== undefined}>
+                <Show when={durability() !== null}>
                   <div class="flex flex-row justify-between items-center w-full my-[1px] gap-[8px]">
                     <div class="flex-1 break-words whitespace-normal font-wynncraft" style={{ color: "rgb(252, 252, 252)", "text-shadow": "rgb(68, 68, 68) 2px 2px 0px", "font-size": "16px", "line-height": "1.15" }}>Durability</div>
-                    <div class="shrink-0 text-right whitespace-nowrap font-wynncraft" style={{ color: item().itemOnlyIDs.durabilityModifier > 0 ? 'rgb(131, 247, 198)' : 'rgb(255, 176, 176)', "text-shadow": `${item().itemOnlyIDs.durabilityModifier > 0 ? 'rgb(35, 66, 53)' : 'rgb(68, 47, 47)'} 2px 2px 0px`, "font-size": "16px" }}>{item().itemOnlyIDs.durabilityModifier > 0 ? '+' : ''}{item().itemOnlyIDs.durabilityModifier / 1000}</div>
+                    <div class="shrink-0 text-right whitespace-nowrap font-wynncraft" style={{ color: (durability() || 0) > 0 ? 'rgb(131, 247, 198)' : 'rgb(255, 176, 176)', "text-shadow": `${(durability() || 0) > 0 ? 'rgb(35, 66, 53)' : 'rgb(68, 47, 47)'} 2px 2px 0px`, "font-size": "16px" }}>{(durability() || 0) > 0 ? '+' : ''}{durability()}</div>
                   </div>
                 </Show>
                 <For each={getItemOnlyIds(item())}>
@@ -469,7 +480,7 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
                   }}
                 </For>
                 <Show when={item().consumableOnlyIDs && (item().consumableOnlyIDs.duration !== 0 || item().consumableOnlyIDs.charges !== 0)}>
-                  <Show when={getItemOnlyIds(item()).length > 0 || (item().itemOnlyIDs && item().itemOnlyIDs.durabilityModifier !== undefined)}>
+                  <Show when={getItemOnlyIds(item()).length > 0 || durability() !== null}>
                     {divider()}
                   </Show>
                   <div class="flex flex-row justify-between items-start w-full my-0 leading-snug">
@@ -494,7 +505,7 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
           </div>
         </Show>
 
-        {/* GEAR BODY */}
+        {/* GEAR / TOME BODY */}
         <Show when={!isIngredient()}>
           <div class="mt-[6px] flex flex-col flex-1 h-fit">
             <Show when={healthVal()}>
@@ -505,7 +516,7 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
                 <span class="font-wynncraft" style={{ color: "rgb(252, 252, 252)", "text-shadow": "rgb(68, 68, 68) 2px 2px 0px", "font-size": "16px", "margin-left": "8px" }}>Health</span>
               </p>
             </Show>
-            <Show when={item().base || item().damage || item().dps || item().averageDps || item().dpsRange || item().earthDefence || item().base?.baseEarthDefence}>
+            <Show when={hasBaseBlock()}>
               <div class="mb-[6px]">
                 <Show when={typeInfo().isWeapon && getDpsText(item()) !== '0'}>
                   <p class="mb-[4px] flex items-center">
@@ -522,28 +533,26 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
                 </Show>
                 <div class="flex flex-row flex-wrap w-full">
                   <Show when={typeInfo().isWeapon}>
-                    {renderDmg('neutral', item().base?.baseDamage || item().damage, item().base?.baseDamageLow)}
-                    {renderDmg('earth', item().base?.baseEarthDamage || item().base?.earthDamage || item().earthDamage)}
-                    {renderDmg('thunder', item().base?.baseThunderDamage || item().base?.thunderDamage || item().thunderDamage)}
-                    {renderDmg('water', item().base?.baseWaterDamage || item().base?.waterDamage || item().waterDamage)}
-                    {renderDmg('fire', item().base?.baseFireDamage || item().base?.fireDamage || item().fireDamage)}
-                    {renderDmg('air', item().base?.baseAirDamage || item().base?.airDamage || item().airDamage)}
+                    {renderDmg('neutral', readDamage(item(), 'neutral'), readDamageLow(item(), 'neutral'))}
+                    {renderDmg('earth', readDamage(item(), 'earth'))}
+                    {renderDmg('thunder', readDamage(item(), 'thunder'))}
+                    {renderDmg('water', readDamage(item(), 'water'))}
+                    {renderDmg('fire', readDamage(item(), 'fire'))}
+                    {renderDmg('air', readDamage(item(), 'air'))}
                   </Show>
                   <Show when={!typeInfo().isWeapon && !isIngredient() && typeInfo().type !== 'potion' && typeInfo().type !== 'scroll' && typeInfo().type !== 'food' && typeInfo().type !== 'consumable'}>
-                    {renderDef('earth', item().base?.baseEarthDefence || item().earthDefence)}
-                    {renderDef('thunder', item().base?.baseThunderDefence || item().thunderDefence)}
-                    {renderDef('water', item().base?.baseWaterDefence || item().waterDefence)}
-                    {renderDef('fire', item().base?.baseFireDefence || item().fireDefence)}
-                    {renderDef('air', item().base?.baseAirDefence || item().airDefence)}
+                    {renderDef('earth', readDefence(item(), 'earth'))}
+                    {renderDef('thunder', readDefence(item(), 'thunder'))}
+                    {renderDef('water', readDefence(item(), 'water'))}
+                    {renderDef('fire', readDefence(item(), 'fire'))}
+                    {renderDef('air', readDefence(item(), 'air'))}
                   </Show>
                 </div>
               </div>
             </Show>
-
             <Show when={!typeInfo().isWeapon && !isIngredient() && typeInfo().type !== 'potion' && typeInfo().type !== 'scroll' && typeInfo().type !== 'food' && typeInfo().type !== 'consumable' && healthVal()}>
               {divider()}
             </Show>
-
             <Show when={hasStatsReqs()}>
               <div class="flex flex-row justify-around w-full mb-[12px]">
                 {renderReq(item().requirements?.strength || 0, 'strength')}
@@ -553,8 +562,7 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
                 {renderReq(item().requirements?.agility || 0, 'agility')}
               </div>
             </Show>
-
-            <Show when={level() > 0 || item().classRequirement}>
+            <Show when={level() > 0 || classReq()}>
               <Show when={level() > 0}>
                 <div class="flex items-center gap-[8px] mb-[6px]">
                   <span class="font-wynncraft" style={{ color: "rgb(252, 252, 252)", "text-shadow": "rgb(68, 68, 68) 2px 2px 0px", "font-size": "16px" }}>
@@ -563,12 +571,11 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
                   <span class="ml-auto font-wynncraft" style={{ color: theme().tag2, "text-shadow": `${theme().shadow} 2px 2px 0px`, "font-size": "16px" }}>{level()}</span>
                 </div>
               </Show>
-
               <Show when={item().rarity === 'crafted' || item().tier === 'Crafted'}>
-                <Show when={item().itemOnlyIDs && item().itemOnlyIDs.durabilityModifier !== undefined}>
+                <Show when={durability() !== null}>
                   <div class="flex items-center gap-[8px] mb-[6px]">
                     <span class="font-wynncraft" style={{ color: "rgb(252, 252, 252)", "text-shadow": "rgb(68, 68, 68) 2px 2px 0px", "font-size": "16px" }}>Durability</span>
-                    <span class="ml-auto font-wynncraft" style={{ color: theme().tag2, "text-shadow": `${theme().shadow} 2px 2px 0px`, "font-size": "16px" }}>{Math.max(1, Math.floor(item().itemOnlyIDs.durabilityModifier / 1000))}</span>
+                    <span class="ml-auto font-wynncraft" style={{ color: theme().tag2, "text-shadow": `${theme().shadow} 2px 2px 0px`, "font-size": "16px" }}>{Math.max(1, Math.floor(durability() || 0))}</span>
                   </div>
                 </Show>
                 <Show when={item().consumableOnlyIDs && item().consumableOnlyIDs.duration !== undefined}>
@@ -584,11 +591,10 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
                   </div>
                 </Show>
               </Show>
-
-              <Show when={item().classRequirement}>
+              <Show when={classReq()}>
                 <div class="flex flex-row justify-between items-center mb-[6px]">
                   <span class="font-wynncraft" style={{ color: "rgb(252, 252, 252)", "text-shadow": "rgb(68, 68, 68) 2px 2px 0px", "font-size": "16px" }}>Class Type</span>
-                  <span class="font-wynncraft" style={{ color: "rgb(174, 174, 174)", "text-shadow": "rgb(46, 46, 46) 2px 2px 0px", "font-size": "16px" }}>{item().classRequirement}</span>
+                  <span class="font-wynncraft" style={{ color: "rgb(174, 174, 174)", "text-shadow": "rgb(46, 46, 46) 2px 2px 0px", "font-size": "16px" }}>{classReq()}</span>
                 </div>
               </Show>
               {divider()}
@@ -651,24 +657,23 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
           </div>
           <Show when={isIngredient() && hasEffectiveness(item())}>{divider()}</Show>
         </Show>
-
         <Show when={isIngredient() && hasEffectiveness(item())}>
           {renderEffectiveness()}
         </Show>
 
         {/* POWDER SLOTS & MAJOR IDS */}
-        <Show when={!isIngredient() && (item().powderSlots || (item().majorIds && Object.keys(item().majorIds).length > 0))}>
+        <Show when={!isIngredient() && (powderSlots() || getMajorIds(item()).length > 0)}>
           <div class="pt-[16px] mt-auto">
-            <Show when={item().powderSlots}>
+            <Show when={powderSlots()}>
               <div class="flex flex-row justify-between mb-[8px]">
                 <span class="font-wynncraft" style={{ color: "rgb(174, 174, 174)", "text-shadow": "rgb(46, 46, 46) 2px 2px 0px", "font-size": "16px" }}>Powder Slots</span>
                 <div class="flex flex-row gap-[10px]">
-                  <span class="font-wynncraft" style={{ color: "rgb(252, 252, 252)", "text-shadow": "rgb(68, 68, 68) 2px 2px 0px", "font-size": "16px" }}>{item().powderSlots}</span>
+                  <span class="font-wynncraft" style={{ color: "rgb(252, 252, 252)", "text-shadow": "rgb(68, 68, 68) 2px 2px 0px", "font-size": "16px" }}>{powderSlots()}</span>
                 </div>
               </div>
             </Show>
-            <Show when={item().majorIds}>
-              <For each={getMajorIds(item().majorIds)}>
+            <Show when={getMajorIds(item()).length > 0}>
+              <For each={getMajorIds(item())}>
                 {([majorKey, majorDesc]: [string, any]) => {
                   const cleanId = majorKey.toLowerCase().replace(/[^a-z0-9]/g, '');
                   const db = globalState.majid || {};
@@ -688,11 +693,8 @@ function CardInner(props: { item: any; isIngredient?: boolean }) {
                           <span class="uppercase font-bold font-five" style={{ color: theme().tag2, "text-shadow": `${theme().shadow} 2px 2px 0px`, "margin-right": "6px" }}>
                             {majorLabel(majorKey)}:
                           </span>
-                          <span
-                            class="font-wynncraft"
-                            style={{ color: "rgb(174, 174, 174)", "text-shadow": "rgb(46, 46, 46) 2px 2px 0px", "line-height": "1.3" }}
-                            innerHTML={formatWynnHtml(actualDescription)}
-                          />
+                          <span class="font-wynncraft" style={{ color: "rgb(174, 174, 174)", "text-shadow": "rgb(46, 46, 46) 2px 2px 0px", "line-height": "1.3" }}
+                            innerHTML={formatWynnHtml(actualDescription)} />
                         </div>
                       </div>
                     </div>

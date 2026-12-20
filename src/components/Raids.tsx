@@ -1,4 +1,3 @@
-// src/components/Raids.tsx
 import { createSignal, createMemo, createEffect, Show, For, on, onMount, onCleanup } from 'solid-js';
 import {
 Skull, MapPin, Users, KeyRound, Gift, Shield, Info, Timer, Layers, TrendingUp,

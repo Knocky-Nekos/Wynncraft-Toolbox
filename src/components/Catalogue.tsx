@@ -1,12 +1,9 @@
-// src/components/Catalogue.tsx
-// Pre-indexed catalogue: instant search, row-major (left → right) card order,
-// AND / OR identification matching, Major ID filtering (Items tab only, and
-// only IDs that exist on at least one item), de-duplicated tomes, and sorting
-// by identification value (negatives included) with a flip button.
+// Pre-indexed catalogue: instant search, row-major (left → right) card order
 import { createSignal, createMemo, createEffect, on, For, Show, onMount, onCleanup } from 'solid-js';
 import { Search, RotateCcw, File, Sparkles, Layers, ArrowUpDown } from 'lucide-solid';
 import { globalState } from '../store/itemStore';
 import WynncraftCard from './WynncraftCard';
+import AspectCard from './AspectCard';
 import {
   getCatalogueIndex, runQuery, buildCraftedEntries, formatIdName,
   type CatalogueKind, type CatalogueEntry, type CatalogueQuery, type IdFilter,
@@ -17,55 +14,59 @@ const PixelFontStyles = () => (
   <style>
     {`
 @font-face {
-  font-family: 'WynncraftFont';
-  src: url('/wynncraft/Fonts/wynncraft.woff') format('woff');
-  font-weight: normal; font-style: normal;
+font-family: 'WynncraftFont';
+src: url('/wynncraft/Fonts/wynncraft.woff') format('woff');
+font-weight: normal; font-style: normal;
 }
 @font-face {
-  font-family: 'FiveFont';
-  src: url('/wynncraft/Fonts/five.woff') format('woff');
-  font-weight: normal; font-style: normal;
+font-family: 'FiveFont';
+src: url('/wynncraft/Fonts/five.woff') format('woff');
+font-weight: normal; font-style: normal;
 }
 .font-ascii, .font-common { font-family: 'WynncraftFont', 'Courier New', monospace; }
 .wynn-filter-panel {
-  background-color: #d2c092;
-  border: 3px solid #1a1a1a;
-  color: #1a1a1a;
-  border-radius: 4px;
-  box-shadow: inset 0 0 20px rgba(0,0,0,0.1);
+background-color: #d2c092;
+border: 3px solid #1a1a1a;
+color: #1a1a1a;
+border-radius: 4px;
+box-shadow: inset 0 0 20px rgba(0,0,0,0.1);
 }
 .wynn-filter-input {
-  background-color: #c0af82;
-  border: 2px solid #9e8f66;
-  color: #1a1a1a;
+background-color: #c0af82;
+border: 2px solid #9e8f66;
+color: #1a1a1a;
 }
 .wynn-filter-input::placeholder { color: #6a6042; }
 .element-box {
-  border-width: 2px; border-style: solid; border-radius: 4px;
-  transition: all 0.15s cubic-bezier(0.44, 0.51, 0.53, 1.94);
-  cursor: pointer; padding: 4px 8px;
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  width: fit-content; text-transform: uppercase; font-size: 11px; font-weight: 900;
+border-width: 2px; border-style: solid; border-radius: 4px;
+transition: all 0.15s cubic-bezier(0.44, 0.51, 0.53, 1.94);
+cursor: pointer; padding: 4px 8px;
+display: flex; align-items: center; justify-content: center; gap: 6px;
+width: fit-content; text-transform: uppercase; font-size: 11px; font-weight: 900;
 }
 .theme-element-box { background-color: #b0a37b; border-color: #8f8462; color: #3d3624; opacity: 0.8; }
 .theme-element-box:hover { opacity: 1; transform: scaleX(1.02); }
 .valid-element-box {
-  background-color: #4ade80; border-color: #166534; color: #ffffff; opacity: 1;
-  box-shadow: 0 0 10px rgba(74, 222, 128, 0.4); transform: scaleX(1.02) scaleY(0.95);
+background-color: #4ade80; border-color: #166534; color: #ffffff; opacity: 1;
+box-shadow: 0 0 10px rgba(74, 222, 128, 0.4); transform: scaleX(1.02) scaleY(0.95);
+}
+.valid-element-box.ascended-on {
+background-color: #ffaa00; border-color: #7a4d00; color: #1a1a1a;
+box-shadow: 0 0 12px rgba(255, 170, 0, 0.55);
 }
 .mode-box { padding: 3px 10px; font-size: 10px; letter-spacing: 0.08em; }
 .wynn-pagination-container {
-  background-color: #161311; padding: 12px 16px; border-radius: 4px;
-  display: flex; align-items: center; gap: 16px;
-  box-shadow: inset 0 0 10px rgba(0,0,0,0.8); border: 1px solid #2a2522;
+background-color: #161311; padding: 12px 16px; border-radius: 4px;
+display: flex; align-items: center; gap: 16px;
+box-shadow: inset 0 0 10px rgba(0,0,0,0.8); border: 1px solid #2a2522;
 }
 .wynn-page-btn {
-  background-color: #6d594b; color: #beada0;
-  font-family: 'WynncraftFont', 'Courier New', monospace;
-  font-weight: bold; font-size: 16px; height: 34px; min-width: 34px; padding: 0 8px;
-  border-radius: 4px; border-bottom: 4px solid #3f3127;
-  display: flex; align-items: center; justify-content: center;
-  transition: all 0.1s; user-select: none;
+background-color: #6d594b; color: #beada0;
+font-family: 'WynncraftFont', 'Courier New', monospace;
+font-weight: bold; font-size: 16px; height: 34px; min-width: 34px; padding: 0 8px;
+border-radius: 4px; border-bottom: 4px solid #3f3127;
+display: flex; align-items: center; justify-content: center;
+transition: all 0.1s; user-select: none;
 }
 .wynn-page-btn:hover:not(:disabled) { background-color: #7d6757; color: #fff; transform: translateY(1px); border-bottom-width: 3px; }
 .wynn-page-btn:active:not(:disabled) { transform: translateY(4px); border-bottom-width: 0px; }
@@ -84,6 +85,7 @@ const PixelFontStyles = () => (
 );
 
 type FilterCategory = { id: string; label: string; dir: string; file?: string };
+type AscendedFilter = '' | 'ascended' | 'normal';
 
 const RARITY_BLOCKS: { id: string; label: string; file?: string; img?: string }[] = [
   { id: 'normal', label: 'Normal', file: 'normal' },
@@ -113,6 +115,8 @@ const CRAFTING_SKILLS = [
 
 const ELEMENTS = ['neutral', 'earth', 'thunder', 'water', 'fire', 'air'];
 const REQS = ['strength', 'dexterity', 'intelligence', 'defence', 'agility'];
+const WEAPON_TYPE_IDS = ['bow', 'spear', 'wand', 'dagger', 'relik'];
+const ARMOR_TYPE_IDS = ['helmet', 'chestplate', 'leggings', 'boots'];
 
 const UI_TYPES_ITEM: FilterCategory[] = [
   { id: 'bow', label: 'Bow', dir: 'Weapon type' },
@@ -137,6 +141,14 @@ const UI_TYPES_TOME: FilterCategory[] = [
   { id: 'mysticismTome', label: 'Mysticism Tome', dir: 'Tome Type' },
   { id: 'marathonTome', label: 'Marathon Tome', dir: 'Tome Type' },
   { id: 'lootrunTome', label: 'Lootrun Tome', dir: 'Tome Type' }
+];
+
+const UI_CLASSES: FilterCategory[] = [
+  { id: 'archer', label: 'Archer', dir: 'Weapon type', file: 'bow' },
+  { id: 'warrior', label: 'Warrior', dir: 'Weapon type', file: 'spear' },
+  { id: 'mage', label: 'Mage', dir: 'Weapon type', file: 'wand' },
+  { id: 'assassin', label: 'Assassin', dir: 'Weapon type', file: 'dagger' },
+  { id: 'shaman', label: 'Shaman', dir: 'Weapon type', file: 'relik' }
 ];
 
 export const getStatSuffix = (key: string): string => {
@@ -181,10 +193,13 @@ const [sortStat, setSortStat] = createSignal<string>('');
 const [selectedElements, setSelectedElements] = createSignal<string[]>([]);
 const [selectedReqs, setSelectedReqs] = createSignal<string[]>([]);
 const [selectedPowders, setSelectedPowders] = createSignal<string>('');
+const [ascendedFilter, setAscendedFilter] = createSignal<AscendedFilter>('');
 const [minLevel, setMinLevel] = createSignal<string>('');
 const [maxLevel, setMaxLevel] = createSignal<string>('');
 const [minDps, setMinDps] = createSignal<string>('');
 const [maxDps, setMaxDps] = createSignal<string>('');
+const [minHealth, setMinHealth] = createSignal<string>('');
+const [maxHealth, setMaxHealth] = createSignal<string>('');
 const [currentPage, setCurrentPage] = createSignal(1);
 
 export default function Catalogue(props: { primaryColor: string, currentPlayer?: any }) {
@@ -242,8 +257,10 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
   const currentAvailableTypes = createMemo(() => {
     if (subTab() === 'items') return UI_TYPES_ITEM;
     if (subTab() === 'tomes') return UI_TYPES_TOME;
+    if (subTab() === 'aspects') return UI_CLASSES;
     return [];
   });
+
   const availableSets = createMemo(() => index().sets);
   const availableIds = createMemo(() => index().idOptions[subTab()]);
   const majorOptions = createMemo(() => index().majorOptions);
@@ -252,7 +269,12 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
   const isWeaponFilterActive = createMemo(() => {
     if (subTab() !== 'items') return false;
     if (selectedTypes().length === 0) return true;
-    return selectedTypes().some(t => ['bow', 'spear', 'wand', 'dagger', 'relik'].includes(t));
+    return selectedTypes().some(t => WEAPON_TYPE_IDS.includes(t));
+  });
+  const isArmorFilterActive = createMemo(() => {
+    if (subTab() !== 'items') return false;
+    if (selectedTypes().length === 0) return true;
+    return selectedTypes().some(t => ARMOR_TYPE_IDS.includes(t));
   });
 
   createEffect(() => {
@@ -260,9 +282,27 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
       setMinDps(''); setMaxDps(''); setSelectedSpeeds([]);
     }
   });
+  createEffect(() => {
+    if (!isArmorFilterActive()) {
+      setMinHealth(''); setMaxHealth('');
+    }
+  });
 
-  // ---- sorting helpers ----------------------------------------------------
-  const isStatSort = () => sortMode() === 'stat-desc' || sortMode() === 'stat-asc';
+  const effectiveSortMode = createMemo<SortMode>(() => {
+    const m = sortMode();
+    if (subTab() === 'aspects') {
+      if (m === 'rarity-desc' || m === 'rarity-asc' || m === 'name-asc' || m === 'name-desc') return m;
+      if (m === 'level-asc') return 'rarity-asc';
+      return 'rarity-desc';
+    }
+    if (m === 'rarity-desc') return 'level-desc';
+    if (m === 'rarity-asc') return 'level-asc';
+    if ((m === 'dps-desc' || m === 'dps-asc') && !isWeaponFilterActive()) return 'level-desc';
+    if ((m === 'health-desc' || m === 'health-asc') && !isArmorFilterActive()) return 'level-desc';
+    return m;
+  });
+
+  const isStatSort = () => effectiveSortMode() === 'stat-desc' || effectiveSortMode() === 'stat-asc';
   const effectiveSortStat = createMemo(() => {
     if (!isStatSort()) return '';
     return sortStat() || selectedIds()[0]?.id || '';
@@ -275,14 +315,19 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
     const rest = availableIds().map(o => o.id).filter(id => id !== pinned && !active.includes(id));
     return { head, active, rest };
   });
+
   const flipSort = () => {
-    const s = sortMode();
+    const s = effectiveSortMode();
     if (s === 'level-desc') setSortMode('level-asc');
     else if (s === 'level-asc') setSortMode('level-desc');
     else if (s === 'stat-desc') setSortMode('stat-asc');
     else if (s === 'stat-asc') setSortMode('stat-desc');
     else if (s === 'dps-desc') setSortMode('dps-asc');
     else if (s === 'dps-asc') setSortMode('dps-desc');
+    else if (s === 'health-desc') setSortMode('health-asc');
+    else if (s === 'health-asc') setSortMode('health-desc');
+    else if (s === 'rarity-desc') setSortMode('rarity-asc');
+    else if (s === 'rarity-asc') setSortMode('rarity-desc');
     else if (s === 'name-asc') setSortMode('name-desc');
     else setSortMode('name-asc');
   };
@@ -291,11 +336,16 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
     setSearchInput(''); setSearchQuery('');
     setSelectedRarities([]); setSelectedTypes([]); setSelectedSpeeds([]); setSelectedSkills([]);
     setSelectedSet(''); setSelectedIds([]); setSelectedMajors([]);
-    setMatchMode('all'); setSortMode('level-desc'); setSortStat('');
+    setMatchMode('all');
+    setSortMode(subTab() === 'aspects' ? 'rarity-desc' : 'level-desc');
+    setSortStat('');
     setSelectedElements([]); setSelectedReqs([]); setSelectedPowders('');
+    setAscendedFilter('');
     setMinLevel(''); setMaxLevel(''); setMinDps(''); setMaxDps('');
+    setMinHealth(''); setMaxHealth('');
     setCurrentPage(1);
   };
+
   createEffect(on(subTab, () => { resetFilters(); }, { defer: true }));
 
   const switchTab = (kind: CatalogueKind) => {
@@ -308,7 +358,7 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
   createEffect(on(
     [searchQuery, selectedRarities, selectedTypes, selectedSpeeds, selectedSkills, selectedSet,
       selectedIds, selectedMajors, matchMode, selectedElements, selectedReqs, selectedPowders,
-      minLevel, maxLevel, minDps, maxDps, sortMode, sortStat],
+      ascendedFilter, minLevel, maxLevel, minDps, maxDps, minHealth, maxHealth, sortMode, sortStat],
     () => { setCurrentPage(1); },
     { defer: true }
   ));
@@ -331,11 +381,21 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
     maxLevel: maxLevel(),
     minDps: minDps(),
     maxDps: maxDps(),
-    sort: sortMode(),
+    minHealth: minHealth(),
+    maxHealth: maxHealth(),
+    sort: effectiveSortMode(),
     sortStat: effectiveSortStat()
   }));
 
-  const allFilteredItems = createMemo(() => runQuery(index(), query(), craftedEntries()));
+  // Ascended filter is applied on top of the indexed query so pagination,
+  // counts and sorting all stay consistent with what is actually shown.
+  const allFilteredItems = createMemo(() => {
+    let list = runQuery(index(), query(), craftedEntries());
+    const af = ascendedFilter();
+    if (af === 'ascended') list = list.filter(e => e.ascended);
+    else if (af === 'normal') list = list.filter(e => !e.ascended);
+    return list;
+  });
   const totalPages = createMemo(() => Math.max(1, Math.ceil(allFilteredItems().length / ITEMS_PER_PAGE)));
   const paginatedItems = createMemo(() => {
     const start = (currentPage() - 1) * ITEMS_PER_PAGE;
@@ -348,6 +408,16 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
     for (let i = 0; i < list.length; i++) out[i % n].push(list[i]);
     return out;
   });
+
+  const emptyMessage = () => {
+    if (subTab() === 'aspects' && index().aspects.length === 0) {
+      return 'No aspects are present in the database yet. Open Settings and run "Update Databases" to download the aspect data, then return here.';
+    }
+    if (ascendedFilter() === 'ascended') {
+      return 'No ascended items match the current filters. Ascended pieces are the "Masterwork" / star-marked versions - try widening the rarity or type filters.';
+    }
+    return 'No results found.';
+  };
 
   const toggleTypeFilter = (typeId: string) => {
     if (selectedTypes().includes(typeId)) setSelectedTypes(selectedTypes().filter(t => t !== typeId));
@@ -378,15 +448,19 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
   const goPage = (p: number) => { setCurrentPage(p); jumpTop(); };
 
   const sortLabel = () => {
-    const s = sortMode();
-    if (s === 'stat-desc') return `↓ ${formatIdName(effectiveSortStat()) || 'Stat'}`;
-    if (s === 'stat-asc') return `↑ ${formatIdName(effectiveSortStat()) || 'Stat'}`;
-    if (s === 'level-desc') return '↓ Level';
-    if (s === 'level-asc') return '↑ Level';
-    if (s === 'dps-desc') return '↓ DPS';
-    if (s === 'dps-asc') return '↑ DPS';
-    if (s === 'name-asc') return '↑ Name';
-    return '↓ Name';
+    const s = effectiveSortMode();
+    if (s === 'stat-desc') return `\u2193 ${formatIdName(effectiveSortStat()) || 'Stat'}`;
+    if (s === 'stat-asc') return `\u2191 ${formatIdName(effectiveSortStat()) || 'Stat'}`;
+    if (s === 'level-desc') return '\u2193 Level';
+    if (s === 'level-asc') return '\u2191 Level';
+    if (s === 'dps-desc') return '\u2193 DPS';
+    if (s === 'dps-asc') return '\u2191 DPS';
+    if (s === 'health-desc') return '\u2193 Health';
+    if (s === 'health-asc') return '\u2191 Health';
+    if (s === 'rarity-desc') return '\u2193 Rarity';
+    if (s === 'rarity-asc') return '\u2191 Rarity';
+    if (s === 'name-asc') return '\u2191 Name';
+    return '\u2193 Name';
   };
 
   const renderPagination = () => {
@@ -419,7 +493,13 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
   };
 
   const tabCount = (kind: CatalogueKind) =>
-    kind === 'items' ? index().items.length : kind === 'tomes' ? index().tomes.length : index().ingredients.length;
+    kind === 'items' ? index().items.length
+      : kind === 'tomes' ? index().tomes.length
+        : kind === 'aspects' ? index().aspects.length
+          : index().ingredients.length;
+
+  const ascendedBoxClass = (v: AscendedFilter) =>
+    `element-box ${ascendedFilter() === v ? 'valid-element-box' + (v === 'ascended' ? ' ascended-on' : '') : 'theme-element-box'}`;
 
   return (
     <div ref={rootRef} class="h-full flex flex-col space-y-4 animate-fade-in pb-12">
@@ -454,12 +534,13 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
         ))}
       </div>
 
-      {/* SUB-TABS - proper, unmistakable tab buttons */}
+      {/* SUB-TABS */}
       <div class="flex flex-wrap gap-1.5 bg-[#0f172a]/70 border border-slate-700/50 rounded-xl p-1.5 w-fit">
         <For each={[
           ['items', 'Items', '/wynncraft/Filter/Type/weapons.webp'],
           ['tomes', 'Tomes', '/wynncraft/Items/Tomes/tome.png'],
-          ['ingredients', 'Ingredients', '/wynncraft/Items/Ingredient/ingredient.png']
+          ['ingredients', 'Ingredients', '/wynncraft/Items/Ingredient/ingredient.png'],
+          ['aspects', 'Aspects', '/wynncraft/Items/major.webp']
         ] as [CatalogueKind, string, string][]}>
           {([id, label, img]) => (
             <button
@@ -487,6 +568,7 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
       {/* TOP FILTER PANEL */}
       <div class="w-full wynn-filter-panel p-4 space-y-4">
         <h2 class="font-black text-base tracking-wide border-b-2 border-[#1a1a1a]/20 pb-2">SEARCH FILTERS</h2>
+
         <div class="flex flex-col md:flex-row gap-4">
           <div class="flex-1 flex flex-col gap-1.5">
             <label class="text-xs font-black">NAME:</label>
@@ -494,14 +576,14 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
               <Search size={16} class="absolute left-3 top-1/2 -translate-y-1/2 text-[#1a1a1a]/60" />
               <input
                 type="text"
-                placeholder={subTab() === 'ingredients' ? 'Ingredient name...' : 'Item name...'}
+                placeholder={subTab() === 'ingredients' ? 'Ingredient name...' : subTab() === 'aspects' ? 'Aspect name...' : 'Item name...'}
                 value={searchInput()}
                 onInput={(e) => handleSearchInput(e.currentTarget.value)}
                 class="wynn-filter-input w-full rounded py-1.5 pl-9 pr-3 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#1a1a1a]/30"
               />
             </div>
           </div>
-          <Show when={subTab() !== 'tomes'}>
+          <Show when={subTab() !== 'tomes' && subTab() !== 'aspects'}>
             <div class="w-full md:w-auto flex flex-col gap-1.5">
               <label class="text-xs font-black">{subTab() === 'ingredients' ? 'CRAFTING LV:' : 'COMBAT LV:'}</label>
               <div class="flex items-center gap-2">
@@ -518,6 +600,16 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
                 <input type="number" placeholder="-∞" value={minDps()} onInput={e => setMinDps(e.currentTarget.value)} class="wynn-filter-input w-20 rounded py-1.5 px-2 text-xs font-bold text-center focus:outline-none" />
                 <span class="font-black text-xs">to</span>
                 <input type="number" placeholder="∞" value={maxDps()} onInput={e => setMaxDps(e.currentTarget.value)} class="wynn-filter-input w-20 rounded py-1.5 px-2 text-xs font-bold text-center focus:outline-none" />
+              </div>
+            </div>
+          </Show>
+          <Show when={isArmorFilterActive()}>
+            <div class="w-full md:w-auto flex flex-col gap-1.5">
+              <label class="text-xs font-black">HEALTH RANGE:</label>
+              <div class="flex items-center gap-2">
+                <input type="number" placeholder="-∞" value={minHealth()} onInput={e => setMinHealth(e.currentTarget.value)} class="wynn-filter-input w-20 rounded py-1.5 px-2 text-xs font-bold text-center focus:outline-none" />
+                <span class="font-black text-xs">to</span>
+                <input type="number" placeholder="∞" value={maxHealth()} onInput={e => setMaxHealth(e.currentTarget.value)} class="wynn-filter-input w-20 rounded py-1.5 px-2 text-xs font-bold text-center focus:outline-none" />
               </div>
             </div>
           </Show>
@@ -563,7 +655,7 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
 
         <Show when={subTab() !== 'ingredients'}>
           <div class="flex flex-col gap-1.5 pt-2 border-t border-[#1a1a1a]/10 mt-2">
-            <label class="text-xs font-black">ITEM TYPE:</label>
+            <label class="text-xs font-black">{subTab() === 'aspects' ? 'CLASS:' : 'ITEM TYPE:'}</label>
             <div class="flex flex-wrap gap-1.5 items-center">
               <For each={currentAvailableTypes()}>{(typeObj) => (
                 <div
@@ -583,7 +675,44 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
             </div>
           </div>
 
-          <Show when={subTab() !== 'tomes'}>
+          {/* ASCENDED FILTER - combine with rarity (e.g. Mythic + Ascended Only) */}
+          <Show when={subTab() === 'items' || subTab() === 'tomes'}>
+            <div class="flex flex-col gap-1.5 pt-2 border-t border-[#1a1a1a]/10 mt-2">
+              <label class="text-xs font-black">ASCENDED:</label>
+              <div class="flex flex-wrap gap-1.5 items-center">
+                <div onClick={() => setAscendedFilter('')} class={ascendedBoxClass('')} title="Show ascended and normal items together">
+                  <span>Any</span>
+                </div>
+                <div onClick={() => setAscendedFilter('ascended')} class={ascendedBoxClass('ascended')} title="Only the ascended (Masterwork / star-marked) versions">
+                  <span>Ascended Only</span>
+                </div>
+                <div onClick={() => setAscendedFilter('normal')} class={ascendedBoxClass('normal')} title="Hide the ascended versions, show only the normal ones">
+                  <span>Hide Ascended</span>
+                </div>
+              </div>
+            </div>
+          </Show>
+
+          <Show when={subTab() === 'aspects'}>
+            <div class="flex flex-col gap-1.5 pt-2 border-t border-[#1a1a1a]/10 mt-2">
+              <label class="text-xs font-black">RARITY:</label>
+              <div class="flex flex-wrap gap-1.5 items-center">
+                <For each={index().aspectRarities}>{r => (
+                  <div
+                    onClick={() => toggleRarityFilter(r)}
+                    class={`element-box ${selectedRarities().includes(r) ? 'valid-element-box' : 'theme-element-box'}`}
+                  >
+                    <div class="w-[16px] h-[16px] flex items-center justify-center shrink-0">
+                      <img src={`/wynncraft/Filter/Rarity/${r}.webp`} class="w-full h-full object-contain" onError={(e) => e.currentTarget.style.display = 'none'} />
+                    </div>
+                    <span>{r.charAt(0).toUpperCase() + r.slice(1)}</span>
+                  </div>
+                )}</For>
+              </div>
+            </div>
+          </Show>
+
+          <Show when={subTab() === 'items'}>
             <div class="flex flex-col xl:flex-row gap-4 pt-2 border-t border-[#1a1a1a]/10 mt-2">
               <div class="flex-1 flex flex-col gap-1.5">
                 <label class="text-xs font-black">RARITY:</label>
@@ -697,90 +826,92 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
           </Show>
         </Show>
 
-        {/* IDENTIFICATIONS + MAJOR IDS (majors: Items tab only) */}
-        <div class="flex flex-col gap-2 pt-2 border-t border-[#1a1a1a]/10 mt-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="text-xs font-black flex items-center gap-2">
-              IDENTIFICATIONS
-              <Show when={subTab() === 'items'}>
-                <span class="text-[#6a6042]">&amp;</span> MAJOR IDS
-              </Show>
-              <Show when={activeFilterCount() > 0}>
-                <span class="bg-[#3d3624] text-[#d2c092] px-1.5 py-0.5 rounded text-[10px]">{activeFilterCount()} active</span>
-              </Show>
-            </label>
-            <div class="flex items-center gap-2">
-              <span class="text-[10px] font-black uppercase tracking-widest text-[#5c5338]">Match</span>
-              <div class="flex gap-1">
-                <button
-                  onClick={() => setMatchMode('all')}
-                  class={`element-box mode-box ${matchMode() === 'all' ? 'valid-element-box' : 'theme-element-box'}`}
-                  title="AND - an item must match EVERY identification / major ID you picked"
-                >
-                  ALL (AND)
-                </button>
-                <button
-                  onClick={() => setMatchMode('any')}
-                  class={`element-box mode-box ${matchMode() === 'any' ? 'valid-element-box' : 'theme-element-box'}`}
-                  title="OR - an item only needs to match ONE of the identifications / major IDs you picked"
-                >
-                  ANY (OR)
-                </button>
+        {/* IDENTIFICATIONS + MAJOR IDS (not for aspects) */}
+        <Show when={subTab() !== 'aspects'}>
+          <div class="flex flex-col gap-2 pt-2 border-t border-[#1a1a1a]/10 mt-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="text-xs font-black flex items-center gap-2">
+                IDENTIFICATIONS
+                <Show when={subTab() === 'items'}>
+                  <span class="text-[#6a6042]">&amp;</span> MAJOR IDS
+                </Show>
+                <Show when={activeFilterCount() > 0}>
+                  <span class="bg-[#3d3624] text-[#d2c092] px-1.5 py-0.5 rounded text-[10px]">{activeFilterCount()} active</span>
+                </Show>
+              </label>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-black uppercase tracking-widest text-[#5c5338]">Match</span>
+                <div class="flex gap-1">
+                  <button
+                    onClick={() => setMatchMode('all')}
+                    class={`element-box mode-box ${matchMode() === 'all' ? 'valid-element-box' : 'theme-element-box'}`}
+                    title="AND - an item must match EVERY identification / major ID you picked"
+                  >
+                    ALL (AND)
+                  </button>
+                  <button
+                    onClick={() => setMatchMode('any')}
+                    class={`element-box mode-box ${matchMode() === 'any' ? 'valid-element-box' : 'theme-element-box'}`}
+                    title="OR - an item only needs to match ONE of the identifications / major IDs you picked"
+                  >
+                    ANY (OR)
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-          <div class="flex flex-col md:flex-row gap-2">
-            <select
-              class="wynn-filter-input w-full md:flex-1 rounded py-1.5 px-2 text-xs font-bold focus:outline-none"
-              onChange={(e) => { addIdFilter(e.currentTarget.value); e.currentTarget.value = ''; }}
-            >
-              <option value="">+ Filter by Identification...</option>
-              <For each={availableIds()}>
-                {opt => <option value={opt.id}>{opt.label} {getStatSuffix(opt.id) ? `(${getStatSuffix(opt.id).replace('/', '')})` : ''}</option>}
-              </For>
-            </select>
-            <Show when={subTab() === 'items'}>
+            <div class="flex flex-col md:flex-row gap-2">
               <select
                 class="wynn-filter-input w-full md:flex-1 rounded py-1.5 px-2 text-xs font-bold focus:outline-none"
-                onChange={(e) => { addMajor(e.currentTarget.value); e.currentTarget.value = ''; }}
+                onChange={(e) => { addIdFilter(e.currentTarget.value); e.currentTarget.value = ''; }}
               >
-                <option value="">+ Filter by Major Identification...</option>
-                <For each={majorOptions()}>
-                  {opt => <option value={opt.key}>{opt.label}</option>}
+                <option value="">+ Filter by Identification...</option>
+                <For each={availableIds()}>
+                  {opt => <option value={opt.id}>{opt.label} {getStatSuffix(opt.id) ? `(${getStatSuffix(opt.id).replace('/', '')})` : ''}</option>}
                 </For>
               </select>
-            </Show>
-          </div>
-          <Show when={activeFilterCount() > 0}>
-            <div class="flex flex-wrap gap-2 pt-1 max-h-[220px] overflow-y-auto wynn-chip-scroll">
-              <For each={selectedIds()}>{req => (
-                <div class="bg-[#3d3624] text-[#d2c092] border border-[#1a1a1a] px-3 py-2 rounded text-xs font-black flex items-center gap-3 shadow-sm">
-                  <span class="uppercase">{formatIdName(req.id)} {getStatSuffix(req.id)}</span>
-                  <input type="number" placeholder="Min" value={req.min} onInput={(e) => updateIdFilter(req.id, 'min', e.currentTarget.value)} class="w-16 bg-[#c0af82] border border-[#9e8f66] text-[#1a1a1a] rounded px-1 text-center placeholder-[#6a6042] focus:outline-none" />
-                  <span class="uppercase">to</span>
-                  <input type="number" placeholder="Max" value={req.max} onInput={(e) => updateIdFilter(req.id, 'max', e.currentTarget.value)} class="w-16 bg-[#c0af82] border border-[#9e8f66] text-[#1a1a1a] rounded px-1 text-center placeholder-[#6a6042] focus:outline-none" />
-                  <button onClick={() => removeIdFilter(req.id)} class="text-rose-400 hover:text-rose-300 ml-1">✖</button>
-                </div>
-              )}</For>
-              <For each={selectedMajors()}>{key => (
-                <div class="bg-[#2f2a3d] text-[#e3d7ff] border border-[#1a1a1a] px-3 py-2 rounded text-xs font-black flex items-center gap-2 shadow-sm">
-                  <img src="/wynncraft/Items/major.webp" class="w-[13px] h-[13px] object-contain" style={{ 'image-rendering': 'pixelated' }} />
-                  <span class="uppercase">{majorLabel(key)}</span>
-                  <button onClick={() => removeMajor(key)} class="text-rose-400 hover:text-rose-300 ml-1">✖</button>
-                </div>
-              )}</For>
+              <Show when={subTab() === 'items'}>
+                <select
+                  class="wynn-filter-input w-full md:flex-1 rounded py-1.5 px-2 text-xs font-bold focus:outline-none"
+                  onChange={(e) => { addMajor(e.currentTarget.value); e.currentTarget.value = ''; }}
+                >
+                  <option value="">+ Filter by Major Identification...</option>
+                  <For each={majorOptions()}>
+                    {opt => <option value={opt.key}>{opt.label}</option>}
+                  </For>
+                </select>
+              </Show>
             </div>
-          </Show>
-          <p class="text-[10px] font-bold text-[#5c5338] leading-relaxed">
-            {matchMode() === 'all'
-              ? (subTab() === 'items'
-                ? 'ALL (AND): an item must have every identification / major ID listed above. Leave Min & Max empty to just require the stat exists (negatives count). Adding a filter sorts results by its value, highest first.'
-                : 'ALL (AND): an item must have every identification listed above. Leave Min & Max empty to just require the stat exists (negatives count). Adding a filter sorts results by its value, highest first.')
-              : (subTab() === 'items'
-                ? 'ANY (OR): an item is shown if it has at least one of the identifications / major IDs listed above.'
-                : 'ANY (OR): an item is shown if it has at least one of the identifications listed above.')}
-          </p>
-        </div>
+            <Show when={activeFilterCount() > 0}>
+              <div class="flex flex-wrap gap-2 pt-1 max-h-[220px] overflow-y-auto wynn-chip-scroll">
+                <For each={selectedIds()}>{req => (
+                  <div class="bg-[#3d3624] text-[#d2c092] border border-[#1a1a1a] px-3 py-2 rounded text-xs font-black flex items-center gap-3 shadow-sm">
+                    <span class="uppercase">{formatIdName(req.id)} {getStatSuffix(req.id)}</span>
+                    <input type="number" placeholder="Min" value={req.min} onInput={(e) => updateIdFilter(req.id, 'min', e.currentTarget.value)} class="w-16 bg-[#c0af82] border border-[#9e8f66] text-[#1a1a1a] rounded px-1 text-center placeholder-[#6a6042] focus:outline-none" />
+                    <span class="uppercase">to</span>
+                    <input type="number" placeholder="Max" value={req.max} onInput={(e) => updateIdFilter(req.id, 'max', e.currentTarget.value)} class="w-16 bg-[#c0af82] border border-[#9e8f66] text-[#1a1a1a] rounded px-1 text-center placeholder-[#6a6042] focus:outline-none" />
+                    <button onClick={() => removeIdFilter(req.id)} class="text-rose-400 hover:text-rose-300 ml-1">✖</button>
+                  </div>
+                )}</For>
+                <For each={selectedMajors()}>{key => (
+                  <div class="bg-[#2f2a3d] text-[#e3d7ff] border border-[#1a1a1a] px-3 py-2 rounded text-xs font-black flex items-center gap-2 shadow-sm">
+                    <img src="/wynncraft/Items/major.webp" class="w-[13px] h-[13px] object-contain" style={{ 'image-rendering': 'pixelated' }} />
+                    <span class="uppercase">{majorLabel(key)}</span>
+                    <button onClick={() => removeMajor(key)} class="text-rose-400 hover:text-rose-300 ml-1">✖</button>
+                  </div>
+                )}</For>
+              </div>
+            </Show>
+            <p class="text-[10px] font-bold text-[#5c5338] leading-relaxed">
+              {matchMode() === 'all'
+                ? (subTab() === 'items'
+                  ? 'ALL (AND): an item must have every identification / major ID listed above. Leave Min & Max empty to just require the stat exists (negatives count). Adding a filter sorts results by its value, highest first.'
+                  : 'ALL (AND): an item must have every identification listed above. Leave Min & Max empty to just require the stat exists (negatives count). Adding a filter sorts results by its value, highest first.')
+                : (subTab() === 'items'
+                  ? 'ANY (OR): an item is shown if it has at least one of the identifications / major IDs listed above.'
+                  : 'ANY (OR): an item is shown if it has at least one of the identifications listed above.')}
+            </p>
+          </div>
+        </Show>
 
         <div class="pt-3 flex justify-end border-t border-[#1a1a1a]/20 mt-3">
           <button onClick={resetFilters} class="px-4 py-1.5 bg-[#db3535] hover:bg-[#ff5555] text-white text-xs font-black rounded-sm border-2 border-[#7a1e1e] transition-colors flex items-center justify-center gap-2 uppercase shadow-inner">
@@ -801,6 +932,11 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
               showing {(currentPage() - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage() * ITEMS_PER_PAGE, allFilteredItems().length)}
             </span>
           </Show>
+          <Show when={ascendedFilter() !== ''}>
+            <span class="text-[10px] font-bold text-amber-300 flex items-center gap-1.5 border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 rounded uppercase tracking-wider">
+              {ascendedFilter() === 'ascended' ? 'Ascended only' : 'Ascended hidden'}
+            </span>
+          </Show>
           <Show when={subTab() === 'tomes' && index().tomesHidden > 0}>
             <span class="text-[10px] font-bold text-emerald-400 flex items-center gap-1.5 border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 rounded">
               <Sparkles size={11} /> {index().tomesHidden.toLocaleString()} duplicate tomes hidden
@@ -815,20 +951,33 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Sort</span>
           <select
-            value={sortMode()}
+            value={effectiveSortMode()}
             onChange={e => setSortMode(e.currentTarget.value as SortMode)}
             class="bg-[#111] border border-slate-600 text-slate-200 rounded px-2 py-1.5 text-xs font-bold focus:outline-none focus:border-slate-400 cursor-pointer"
           >
-            <option value="level-desc">Level (high → low)</option>
-            <option value="level-asc">Level (low → high)</option>
-            <option value="name-asc">Name (A → Z)</option>
-            <option value="name-desc">Name (Z → A)</option>
-            <Show when={subTab() === 'items'}>
-              <option value="dps-desc">DPS (high → low)</option>
-              <option value="dps-asc">DPS (low → high)</option>
+            <Show when={subTab() === 'aspects'} fallback={
+              <>
+                <option value="level-desc">Level (high → low)</option>
+                <option value="level-asc">Level (low → high)</option>
+                <option value="name-asc">Name (A → Z)</option>
+                <option value="name-desc">Name (Z → A)</option>
+                <Show when={isWeaponFilterActive()}>
+                  <option value="dps-desc">DPS (high → low)</option>
+                  <option value="dps-asc">DPS (low → high)</option>
+                </Show>
+                <Show when={isArmorFilterActive()}>
+                  <option value="health-desc">Health (high → low)</option>
+                  <option value="health-asc">Health (low → high)</option>
+                </Show>
+                <option value="stat-desc">Identification value (high → low)</option>
+                <option value="stat-asc">Identification value (low → high)</option>
+              </>
+            }>
+              <option value="rarity-desc">Rarity (high → low)</option>
+              <option value="rarity-asc">Rarity (low → high)</option>
+              <option value="name-asc">Name (A → Z)</option>
+              <option value="name-desc">Name (Z → A)</option>
             </Show>
-            <option value="stat-desc">Identification value (high → low)</option>
-            <option value="stat-asc">Identification value (low → high)</option>
           </select>
           <Show when={isStatSort()}>
             <select
@@ -866,8 +1015,8 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
         <Show
           when={paginatedItems().length > 0}
           fallback={
-            <div class="flex-1 flex items-center justify-center text-slate-500 font-semibold uppercase tracking-widest bg-black/20 rounded-xl border-2 border-dashed border-slate-700/50 min-h-[300px]">
-              No results found.
+            <div class="flex-1 flex items-center justify-center text-slate-500 font-semibold uppercase tracking-widest bg-black/20 rounded-xl border-2 border-dashed border-slate-700/50 min-h-[300px] p-6 text-center">
+              {emptyMessage()}
             </div>
           }
         >
@@ -876,7 +1025,9 @@ export default function Catalogue(props: { primaryColor: string, currentPlayer?:
               <div class="flex-1 min-w-0 flex flex-col gap-8">
                 <For each={column}>{entry => (
                   <div class="w-full flex justify-center">
-                    <WynncraftCard item={entry.item} isIngredient={entry.kind === 'ingredients'} />
+                    {entry.kind === 'aspects'
+                      ? <AspectCard entry={entry} />
+                      : <WynncraftCard item={entry.item} isIngredient={entry.kind === 'ingredients'} />}
                   </div>
                 )}</For>
               </div>

@@ -1,8 +1,3 @@
-// src/components/Lootruns.tsx
-// Natural page scroll - nothing squashed. The ENTIRE header (hero + reset
-// pills) and the tab/meta bar are sticky and fully opaque, so scrolling
-// content can never show through underneath. The camp list sticks below the
-// measured header height with its own scrollbar.
 import { createSignal, createMemo, createEffect, Show, For, on, onMount, onCleanup } from 'solid-js';
 import {
 Compass, MapPin, Users, Timer, TrendingUp, Gift, Sparkles, Skull, Layers,
