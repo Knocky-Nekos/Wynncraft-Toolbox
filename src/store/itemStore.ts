@@ -1,5 +1,6 @@
 // src/store/itemStore.ts
 import { createStore } from 'solid-js/store';
+import { normalizeMap, normalizeItem } from '../engine/itemNormalize';
 
 export interface SavedBuild {
   id: string;
@@ -16,8 +17,6 @@ export interface SavedBuild {
 
 export const [globalState, setGlobalState] = createStore({
   isLoaded: false,
-  // Bumped every time the database is (re)loaded. Derived caches keyed on this
-  // rebuild exactly once per load instead of on every keystroke.
   dbVersion: 0,
   items: {} as Record<string, any>,
   ingredients: {} as Record<string, any>,
@@ -33,7 +32,6 @@ export const [globalState, setGlobalState] = createStore({
   wb_ingreds: null as any,
   wb_recipes: null as any,
   error: null as string | null,
-
   activeBuild: {
     helmet: null, chestplate: null, leggings: null, boots: null,
     ring1: null, ring2: null, bracelet: null, necklace: null,
@@ -56,8 +54,8 @@ export const loadDatabaseIntoStore = async () => {
       setGlobalState({
         isLoaded: true,
         dbVersion: (globalState.dbVersion || 0) + 1,
-        items: res.data.items || {},
-        ingredients: res.data.ingredients || {},
+        items: normalizeMap(res.data.items),
+        ingredients: normalizeMap(res.data.ingredients),
         recipes: res.data.recipes || {},
         sets: res.data.sets || {},
         atree: res.data.atree || {},
@@ -79,11 +77,26 @@ export const loadDatabaseIntoStore = async () => {
   }
 };
 
+// Saved builds may predate the encoding repair - normalize their stored item
+// objects too, so loading an old build never feeds the engine a corrupted name.
+const normalizeSavedList = (list: any[]): any[] => {
+  if (!Array.isArray(list)) return [];
+  return list.map((b: any) => {
+    if (!b || typeof b !== 'object') return b;
+    if (!b.build || typeof b.build !== 'object') return b;
+    const build: Record<string, any> = {};
+    for (const [k, v] of Object.entries(b.build)) {
+      build[k] = v && typeof v === 'object' ? normalizeItem(v) : v;
+    }
+    return { ...b, build };
+  });
+};
+
 export const loadSavedBuildsIntoStore = async () => {
   try {
     const res = await window.wynnApi.loadSavedBuilds();
     if (res.success && res.data) {
-      setGlobalState('savedBuilds', res.data);
+      setGlobalState('savedBuilds', normalizeSavedList(res.data));
     }
   } catch (err: any) {
     console.error('Failed to load saved builds:', err);

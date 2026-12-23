@@ -1,22 +1,21 @@
-// src/engine/catalogueIndex.ts
-// The catalogue is indexed ONCE per database load, not on every keystroke.
-// Major IDs come from the item data AND the Major ID database; if the item feed
-// omits them, they are read from the live engine. The Major ID picker only
-// offers IDs that at least one ITEM actually has - database-only entries are
-// kept as label sources but never listed.
 import { createEffect, createRoot, createSignal } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import { globalState } from '../store/itemStore';
+import { readAttackSpeed, readDps, readHealth, readDurability, readLevel, readPowderSlots } from './itemNormalize';
 
-export type CatalogueKind = 'items' | 'tomes' | 'ingredients';
+export type CatalogueKind = 'items' | 'tomes' | 'ingredients' | 'aspects';
 export type MatchMode = 'all' | 'any';
 export type SortMode =
   | 'level-desc' | 'level-asc'
   | 'name-asc' | 'name-desc'
   | 'dps-desc' | 'dps-asc'
+  | 'health-desc' | 'health-asc'
+  | 'rarity-desc' | 'rarity-asc'
   | 'stat-desc' | 'stat-asc';
 
 export interface IdFilter { id: string; min: string; max: string; }
+
+export interface AspectTierInfo { label: string; desc: string; }
 
 export interface CatalogueEntry {
   key: string;
@@ -26,11 +25,15 @@ export interface CatalogueEntry {
   search: string;
   level: number;
   rarity: string;
+  isSet: boolean;
+  ascended: boolean;
+  ascensionLevel: number;
   typeKey: string;
   subKey: string;
   isWeapon: boolean;
   attackSpeed: string;
   dps: number;
+  health: number;
   elements: string[];
   elementKey: string;
   reqs: string[];
@@ -42,6 +45,10 @@ export interface CatalogueEntry {
   ids: Record<string, number>;
   idKeys: string[];
   majors: string[];
+  aspectClass: string;
+  aspectTiers: AspectTierInfo[];
+  aspectRequired: string;
+  aspectDesc: string;
 }
 
 export interface MajorOption { key: string; label: string; count: number; }
@@ -51,10 +58,13 @@ export interface CatalogueIndex {
   items: CatalogueEntry[];
   tomes: CatalogueEntry[];
   ingredients: CatalogueEntry[];
+  aspects: CatalogueEntry[];
   idOptions: Record<CatalogueKind, { id: string; label: string }[]>;
   majorOptions: MajorOption[];
   sets: string[];
   tomesHidden: number;
+  aspectRarities: string[];
+  aspectClasses: string[];
 }
 
 export interface CatalogueQuery {
@@ -75,18 +85,20 @@ export interface CatalogueQuery {
   maxLevel: string;
   minDps: string;
   maxDps: string;
+  minHealth: string;
+  maxHealth: string;
   sort: SortMode;
   sortStat: string;
 }
 
 const GEAR_TYPES = ['armour', 'armor', 'accessory', 'helmet', 'chestplate', 'leggings', 'boots', 'ring', 'bracelet', 'necklace'];
 const WEAPON_TYPES = ['bow', 'spear', 'wand', 'dagger', 'relik'];
+const ARMOR_TYPES = ['helmet', 'chestplate', 'leggings', 'boots'];
 const TOME_KEYS = ['tome', 'weapontome', 'armourtome', 'armortome', 'guildtome', 'expertisetome', 'mysticismtome', 'marathontome', 'lootruntome'];
-const SPEED_MAP: Record<string, string> = {
-  SUPERSLOW: 'SUPER_SLOW', VERYSLOW: 'VERY_SLOW', SLOW: 'SLOW', NORMAL: 'NORMAL',
-  FAST: 'FAST', VERYFAST: 'VERY_FAST', SUPERFAST: 'SUPER_FAST'
-};
 const POSITION_KEYS = ['left', 'right', 'above', 'under', 'touching', 'notTouching'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+const RARITY_RANK: Record<string, number> = { mythic: 5, fabled: 4, legendary: 3, rare: 2, unique: 1, normal: 0 };
+const CLASS_ORDER = ['Archer', 'Warrior', 'Mage', 'Assassin', 'Shaman'];
 
 const norm = (s: any) => String(s ?? '').toLowerCase().replace(/_/g, '');
 const majorNorm = (s: any) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -120,12 +132,6 @@ const numValue = (v: any): number => {
     return 0;
   }
   return Number(v) || 0;
-};
-
-const avgDamage = (d: any): number => {
-  if (d === null || d === undefined) return 0;
-  if (typeof d === 'object') return ((Number(d.min) || 0) + (Number(d.max) || 0)) / 2;
-  return Number(d) || 0;
 };
 
 const ingredientTier = (item: any): number => {
@@ -181,6 +187,7 @@ const collectSets = (item: any): string[] => {
 
 // Major IDs may arrive under several names / shapes depending on the feed.
 const MAJOR_FIELDS = ['majorIds', 'majorIDs', 'majorId', 'majorID', 'majors', 'majorIdentifications'];
+
 const rawMajorKeys = (item: any): string[] => {
   const out: string[] = [];
   for (const field of MAJOR_FIELDS) {
@@ -208,20 +215,24 @@ const collectMajors = (item: any): { keys: string[]; raw: string[] } => {
 };
 
 export function makeEntry(item: any, kind: CatalogueKind, index: number): CatalogueEntry {
-  const name = String(item.displayName || item.name || item.internalName || 'Unknown Item');
+  const rawName = String(item.displayName || item.name || item.internalName || 'Unknown Item');
+  const name = String(item.prettyName || rawName);
+  const cleanName = String(item.cleanName || rawName);
   const typeKey = norm(item.type);
   const subKey = norm(item.subType);
   const isWeapon = typeKey === 'weapon' || WEAPON_TYPES.includes(subKey);
   const sets = collectSets(item);
+
+  // REAL rarity is kept; "set" is a flag, not a replacement.
   const rarity = kind === 'ingredients'
     ? 'ingredient'
-    : (sets.length > 0 ? 'set' : String(item.rarity || item.tier || 'normal').toLowerCase());
-  const rawSpeed = String(item.base?.baseAttackSpeed || item.attackSpeed || item.baseAttackSpeed || '').toUpperCase().replace(/[_ ]/g, '');
-  const attackSpeed = SPEED_MAP[rawSpeed] || '';
-  let dps = 0;
-  if (item.averageDps) dps = Number(item.averageDps) || 0;
-  else if (item.dps) dps = Number(item.dps) || 0;
-  else dps = avgDamage(item.base?.baseDamage || item.base?.damage || item.damage);
+    : String(item.rarity || item.tier || 'normal').toLowerCase();
+  const isSet = kind !== 'ingredients' && sets.length > 0;
+
+  const attackSpeed = readAttackSpeed(item);
+  const dps = readDps(item)?.average ?? 0;
+  const health = readHealth(item);
+
   const ids: Record<string, number> = {};
   if (item.identifications && typeof item.identifications === 'object') {
     for (const [k, v] of Object.entries(item.identifications)) ids[k] = numValue(v);
@@ -238,35 +249,117 @@ export function makeEntry(item: any, kind: CatalogueKind, index: number): Catalo
         ids[k] = k === 'durabilityModifier' ? numValue(v) / 1000 : numValue(v);
       }
     }
+    const dura = readDurability(item);
+    if (dura !== null) ids.durabilityModifier = dura;
   }
+
   const elements = collectElements(item);
   const reqs = collectReqs(item);
   const majors = collectMajors(item);
   const skillsRaw = Array.isArray(item.requirements?.skills) ? item.requirements.skills : (Array.isArray(item.skills) ? item.skills : []);
+
   return {
     key: kind + ':' + index + ':' + nameNorm(name),
     item,
     kind,
     name,
-    search: name.toLowerCase(),
-    level: Number(item.requirements?.level ?? item.level ?? 0) || 0,
+    search: `${name} ${cleanName} ${rawName}`.toLowerCase(),
+    level: readLevel(item),
     rarity,
+    isSet,
+    ascended: !!item.ascended,
+    ascensionLevel: Number(item.ascensionLevel || 0),
     typeKey,
     subKey,
     isWeapon,
     attackSpeed,
     dps,
+    health,
     elements,
     elementKey: elements.slice().sort().join('|'),
     reqs,
     reqKey: reqs.join('|'),
-    powderSlots: Number(item.powderSlots) || 0,
+    powderSlots: readPowderSlots(item),
     sets,
     tier: ingredientTier(item),
     skills: skillsRaw.map((s: any) => String(s).toLowerCase()),
     ids,
     idKeys: Object.keys(ids),
-    majors: majors.keys
+    majors: majors.keys,
+    aspectClass: '',
+    aspectTiers: [],
+    aspectRequired: '',
+    aspectDesc: ''
+  };
+}
+
+// ---------------------------------------------------------------------------
+// ASPECTS
+// ---------------------------------------------------------------------------
+const normalizeAspectRarity = (v: any): string => {
+  const r = String(v ?? '').toLowerCase().trim();
+  if (r && RARITY_RANK[r] !== undefined) return r;
+  return 'legendary';
+};
+
+const readAspectTiers = (raw: any): AspectTierInfo[] => {
+  const list = raw?.tiers;
+  if (!Array.isArray(list)) return [];
+  const out: AspectTierInfo[] = [];
+  list.forEach((t: any, i: number) => {
+    const label = ROMAN[i] || String(i + 1);
+    if (typeof t === 'string') { out.push({ label, desc: t }); return; }
+    if (t && typeof t === 'object') {
+      out.push({ label, desc: String(t.desc ?? t.description ?? t.text ?? '') });
+      return;
+    }
+    out.push({ label, desc: '' });
+  });
+  return out;
+};
+
+const readAspectRequired = (raw: any): string => {
+  const single = raw?.required_ability ?? raw?.requiredAbility ?? raw?.required_abilities ?? raw?.requiredAbilities;
+  if (typeof single === 'string') return single;
+  if (Array.isArray(single) && single.length) return String(single[0]);
+  return '';
+};
+
+export function makeAspectEntry(raw: any, className: string, index: number): CatalogueEntry {
+  const name = String(raw.displayName || raw.name || 'Unknown Aspect');
+  const rarity = normalizeAspectRarity(raw.tier ?? raw.rarity);
+  return {
+    key: 'aspects:' + className + ':' + index + ':' + nameNorm(name),
+    item: raw,
+    kind: 'aspects',
+    name,
+    search: name.toLowerCase(),
+    level: 0,
+    rarity,
+    isSet: false,
+    ascended: false,
+    ascensionLevel: 0,
+    typeKey: className.toLowerCase(),
+    subKey: '',
+    isWeapon: false,
+    attackSpeed: '',
+    dps: 0,
+    health: 0,
+    elements: [],
+    elementKey: '',
+    reqs: [],
+    reqKey: '',
+    powderSlots: 0,
+    sets: [],
+    tier: 0,
+    skills: [],
+    ids: {},
+    idKeys: [],
+    majors: [],
+    aspectClass: className,
+    aspectTiers: readAspectTiers(raw),
+    aspectRequired: readAspectRequired(raw),
+    aspectDesc: String(raw.desc ?? raw.description ?? '')
   };
 }
 
@@ -277,16 +370,17 @@ export function buildCraftedEntries(builds: any[]): CatalogueEntry[] {
     if (b?.mainCategory !== 'Crafted Items' || !b.build) return;
     const raw = unwrap(b.build);
     const entry = makeEntry(raw, 'items', i);
-    out.push({ ...entry, key: 'crafted:' + (b.id || i), rarity: 'crafted', sets: [], elementKey: entry.elements.slice().sort().join('|') });
+    out.push({ ...entry, key: 'crafted:' + (b.id || i), rarity: 'crafted', isSet: false, sets: [], elementKey: entry.elements.slice().sort().join('|') });
   });
   return out;
 }
 
 const EMPTY_INDEX = (key: string): CatalogueIndex => ({
   key,
-  items: [], tomes: [], ingredients: [],
-  idOptions: { items: [], tomes: [], ingredients: [] },
-  majorOptions: [], sets: [], tomesHidden: 0
+  items: [], tomes: [], ingredients: [], aspects: [],
+  idOptions: { items: [], tomes: [], ingredients: [], aspects: [] },
+  majorOptions: [], sets: [], tomesHidden: 0,
+  aspectRarities: [], aspectClasses: []
 });
 
 let cache: CatalogueIndex | null = null;
@@ -300,22 +394,22 @@ let engineMajorTries = 0;
 let engineMajorMap: Map<string, string[]> | null = null;
 
 const ENGINE_MAJOR_READ = `(() => { try {
-  if (typeof itemMap === 'undefined' || !itemMap) return null;
-  const out = [];
-  for (const entry of itemMap.entries()) {
-    const name = entry[0], it = entry[1];
-    if (!it) continue;
-    let m = it.majorIds;
-    if (!m) continue;
-    let keys = [];
-    if (m instanceof Set) keys = Array.from(m);
-    else if (Array.isArray(m)) keys = m.slice();
-    else if (typeof m === 'object') keys = Object.keys(m);
-    else if (typeof m === 'string') keys = [m];
-    keys = keys.map(String).filter(Boolean);
-    if (keys.length) out.push([String(name), keys]);
-  }
-  return out;
+if (typeof itemMap === 'undefined' || !itemMap) return null;
+const out = [];
+for (const entry of itemMap.entries()) {
+const name = entry[0], it = entry[1];
+if (!it) continue;
+let m = it.majorIds;
+if (!m) continue;
+let keys = [];
+if (m instanceof Set) keys = Array.from(m);
+else if (Array.isArray(m)) keys = m.slice();
+else if (typeof m === 'object') keys = Object.keys(m);
+else if (typeof m === 'string') keys = [m];
+keys = keys.map(String).filter(Boolean);
+if (keys.length) out.push([String(name), keys]);
+}
+return out;
 } catch (e) { return null; } })()`;
 
 function tryReadEngineMajors(): boolean {
@@ -350,20 +444,24 @@ function tryReadEngineMajors(): boolean {
 function buildIndex(): CatalogueIndex {
   const key = `${globalState.dbVersion}|${globalState.isLoaded ? 1 : 0}`;
   if (!globalState.isLoaded) return EMPTY_INDEX(key);
+
   const rawItems: any = unwrap(globalState.items) || {};
   const rawIngs: any = unwrap(globalState.ingredients) || {};
   const rawSets: any = unwrap(globalState.sets) || {};
   const rawMajid: any = unwrap(globalState.majid) || {};
+  const rawAspects: any = unwrap(globalState.aspects) || {};
 
   const items: CatalogueEntry[] = [];
   const tomes: CatalogueEntry[] = [];
   const ingredients: CatalogueEntry[] = [];
+  const aspects: CatalogueEntry[] = [];
+  const aspectRaritySet = new Set<string>();
+  const aspectClassSet = new Set<string>();
+
   const idKeys: Record<CatalogueKind, Set<string>> = {
-    items: new Set<string>(), tomes: new Set<string>(), ingredients: new Set<string>()
+    items: new Set<string>(), tomes: new Set<string>(), ingredients: new Set<string>(), aspects: new Set<string>()
   };
 
-  // key -> { label, count }. Only IDs counted on at least one ITEM are offered
-  // in the picker; database seeds contribute labels but never appear alone.
   const majorInfo = new Map<string, { label: string; count: number }>();
   const noteMajor = (k: string, label: string, counted: boolean) => {
     const cur = majorInfo.get(k);
@@ -371,7 +469,6 @@ function buildIndex(): CatalogueIndex {
     majorInfo.set(k, { label, count: counted ? 1 : 0 });
   };
 
-  // Seed labels from the Major ID database (count 0 - not listed on their own).
   for (const [dbKey, def] of Object.entries(rawMajid)) {
     const k = majorNorm(dbKey);
     if (!k) continue;
@@ -387,10 +484,13 @@ function buildIndex(): CatalogueIndex {
     const typeKey = norm(raw.type);
     const subKey = norm(raw.subType);
     counter++;
+
     const attachMajors = (e: CatalogueEntry, counted: boolean) => {
       let keys = e.majors;
       if (!keys.length && engineMajorMap) {
-        const hit = engineMajorMap.get(nameNorm(e.name));
+        // Engine knows the RAW name, not the "Ascended ..." pretty name.
+        const rawName = String(raw.displayName || raw.name || raw.internalName || e.name);
+        const hit = engineMajorMap.get(nameNorm(rawName));
         if (hit && hit.length) { keys = hit; e.majors = hit; }
       }
       if (!keys.length) return;
@@ -398,12 +498,14 @@ function buildIndex(): CatalogueIndex {
       const raws = rawMajorKeys(raw);
       keys.forEach((k, i) => noteMajor(k, formatMajorName(raws[i] || k), counted));
     };
+
     if (typeKey === 'ingredient') {
       const e = makeEntry(raw, 'ingredients', counter);
       ingredients.push(e);
       e.idKeys.forEach(k => idKeys.ingredients.add(k));
       return;
     }
+
     const isTome = TOME_KEYS.includes(typeKey) || TOME_KEYS.includes(subKey) || /tome$/.test(subKey);
     if (isTome) {
       const e = makeEntry(raw, 'tomes', counter);
@@ -412,9 +514,11 @@ function buildIndex(): CatalogueIndex {
       attachMajors(e, false);
       return;
     }
+
     const isWeapon = typeKey === 'weapon' || WEAPON_TYPES.includes(subKey);
     const isGear = isWeapon || GEAR_TYPES.includes(typeKey) || GEAR_TYPES.includes(subKey);
     if (!isGear) return;
+
     const e = makeEntry(raw, 'items', counter);
     items.push(e);
     e.idKeys.forEach(k => idKeys.items.add(k));
@@ -424,12 +528,23 @@ function buildIndex(): CatalogueIndex {
   for (const v of Object.values(rawItems)) consider(v);
   for (const v of Object.values(rawIngs)) consider(v);
 
-  // No major IDs anywhere in the item feed? Ask the engine (once it is up).
+  // ---- Aspects -------------------------------------------------------------
+  for (const [cls, list] of Object.entries(rawAspects)) {
+    if (!Array.isArray(list)) continue;
+    aspectClassSet.add(cls);
+    list.forEach((a: any, i: number) => {
+      if (!a || typeof a !== 'object') return;
+      const e = makeAspectEntry(a, cls, i);
+      aspects.push(e);
+      aspectRaritySet.add(e.rarity);
+    });
+  }
+
   if (!sawItemMajors && !engineMajorMap) {
     setTimeout(() => { tryReadEngineMajors(); }, 1200);
   }
 
-  // ---- Tome de-duplication -------------------------------------------------
+  // ---- Tome de-duplication (ascended tomes keep their own keys) ------------
   const tomeByName = new Map<string, CatalogueEntry>();
   const tomeScore = (e: CatalogueEntry) => e.level * 1000 + e.idKeys.length * 10 + e.majors.length;
   for (const e of tomes) {
@@ -441,7 +556,6 @@ function buildIndex(): CatalogueIndex {
   const tomesHidden = tomes.length - dedupedTomes.length;
 
   // ---- Dropdown options ---------------------------------------------------
-  // Only Major IDs that exist on at least one item, alphabetical.
   const majorOptions: MajorOption[] = Array.from(majorInfo.entries())
     .filter(([, v]) => v.count > 0)
     .map(([k, v]) => ({ key: k, label: v.label, count: v.count }))
@@ -451,19 +565,31 @@ function buildIndex(): CatalogueIndex {
     .map(id => ({ id, label: formatIdName(id) }))
     .sort((a, b) => a.label.localeCompare(b.label));
 
+  const aspectRarities = Array.from(aspectRaritySet)
+    .sort((a, b) => (RARITY_RANK[b] ?? -1) - (RARITY_RANK[a] ?? -1) || a.localeCompare(b));
+  const aspectClasses = Array.from(aspectClassSet)
+    .sort((a, b) => {
+      const ia = CLASS_ORDER.indexOf(a), ib = CLASS_ORDER.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
+    });
+
   return {
     key,
     items,
     tomes: dedupedTomes,
     ingredients,
+    aspects,
     idOptions: {
       items: toOptions(idKeys.items),
       tomes: toOptions(idKeys.tomes),
-      ingredients: toOptions(idKeys.ingredients)
+      ingredients: toOptions(idKeys.ingredients),
+      aspects: []
     },
     majorOptions,
     sets: Object.keys(rawSets).sort(),
-    tomesHidden
+    tomesHidden,
+    aspectRarities,
+    aspectClasses
   };
 }
 
@@ -475,8 +601,41 @@ export function getCatalogueIndex(): CatalogueIndex {
   return cache;
 }
 
+// ---- Aspect query ---------------------------------------------------------
+function runAspectQuery(pool: CatalogueEntry[], q: CatalogueQuery): CatalogueEntry[] {
+  const search = q.search.trim().toLowerCase();
+  const classes = q.types.map(t => norm(t));
+  const rarities = q.rarities;
+  const out: CatalogueEntry[] = [];
+  for (const e of pool) {
+    if (search && !e.search.includes(search)) continue;
+    if (classes.length > 0 && !classes.includes(e.typeKey)) continue;
+    if (rarities.length > 0 && !rarities.includes(e.rarity)) continue;
+    out.push(e);
+  }
+  const byName = (a: CatalogueEntry, b: CatalogueEntry) => a.name.localeCompare(b.name);
+  const rank = (e: CatalogueEntry) => RARITY_RANK[e.rarity] ?? -1;
+  switch (q.sort) {
+    case 'rarity-asc':
+    case 'level-asc':
+      out.sort((a, b) => rank(a) - rank(b) || byName(a, b));
+      break;
+    case 'name-asc':
+      out.sort(byName);
+      break;
+    case 'name-desc':
+      out.sort((a, b) => byName(b, a));
+      break;
+    default:
+      out.sort((a, b) => rank(b) - rank(a) || byName(a, b));
+  }
+  return out;
+}
+
 // ---- Fast query -----------------------------------------------------------
 export function runQuery(index: CatalogueIndex, q: CatalogueQuery, crafted: CatalogueEntry[] = []): CatalogueEntry[] {
+  if (q.kind === 'aspects') return runAspectQuery(index.aspects, q);
+
   let pool = q.kind === 'items' ? index.items : q.kind === 'tomes' ? index.tomes : index.ingredients;
   if (q.kind === 'items' && q.rarities.includes('crafted') && crafted.length) pool = pool.concat(crafted);
   if (pool.length === 0) return [];
@@ -486,9 +645,12 @@ export function runQuery(index: CatalogueIndex, q: CatalogueQuery, crafted: Cata
   const maxLvl = q.maxLevel !== '' ? (parseInt(q.maxLevel) || 150) : 150;
   const minDps = q.minDps !== '' ? parseFloat(q.minDps) : null;
   const maxDps = q.maxDps !== '' ? parseFloat(q.maxDps) : null;
-  const weaponFilterActive = q.kind === 'items' && (q.types.length === 0 || q.types.some(t => WEAPON_TYPES.includes(t)));
-  const rarities = q.rarities;
+  const minHealth = q.minHealth !== '' ? parseFloat(q.minHealth) : null;
+  const maxHealth = q.maxHealth !== '' ? parseFloat(q.maxHealth) : null;
   const types = q.types.map(t => norm(t));
+  const weaponFilterActive = q.kind === 'items' && (types.length === 0 || types.some(t => WEAPON_TYPES.includes(t)));
+  const armorFilterActive = q.kind === 'items' && (types.length === 0 || types.some(t => ARMOR_TYPES.includes(t)));
+  const rarities = q.rarities;
   const speeds = q.speeds;
   const skills = q.skills.map(s => s.toLowerCase());
   const elementKey = q.elements.length ? q.elements.slice().sort().join('|') : '';
@@ -518,23 +680,29 @@ export function runQuery(index: CatalogueIndex, q: CatalogueQuery, crafted: Cata
     const e = pool[i];
     if (search && !e.search.includes(search)) continue;
     if (e.level < minLvl || e.level > maxLvl) continue;
+
     if (isIngredients) {
       if (types.length > 0 && !types.includes(String(e.tier))) continue;
       if (skills.length > 0 && !skills.some(s => e.skills.includes(s))) continue;
     } else {
       if (types.length > 0 && !types.some(t => e.typeKey === t || e.subKey === t)) continue;
-      if (rarities.length > 0 && !rarities.includes(e.rarity)) continue;
+      if (rarities.length > 0 && !(rarities.includes(e.rarity) || (e.isSet && rarities.includes('set')))) continue;
       if (specificSet && !e.sets.includes(specificSet)) continue;
       if (e.isWeapon && speeds.length > 0 && !speeds.includes(e.attackSpeed)) continue;
       if (weaponFilterActive && (minDps !== null || maxDps !== null)) {
         if (minDps !== null && e.dps < minDps) continue;
         if (maxDps !== null && e.dps > maxDps) continue;
       }
+      if (armorFilterActive && (minHealth !== null || maxHealth !== null)) {
+        if (minHealth !== null && e.health < minHealth) continue;
+        if (maxHealth !== null && e.health > maxHealth) continue;
+      }
       if (elementKey && e.elementKey !== elementKey) continue;
       if (reqKey && e.reqKey !== reqKey) continue;
       if (powderMin >= 0 && e.powderSlots < powderMin) continue;
       if (powderExact >= 0 && e.powderSlots !== powderExact) continue;
     }
+
     if (hasGroup) {
       let matched = 0;
       let total = 0;
@@ -582,6 +750,12 @@ export function runQuery(index: CatalogueIndex, q: CatalogueQuery, crafted: Cata
       break;
     case 'dps-asc':
       out.sort((a, b) => a.dps - b.dps || a.level - b.level || byName(a, b));
+      break;
+    case 'health-desc':
+      out.sort((a, b) => b.health - a.health || b.level - a.level || byName(a, b));
+      break;
+    case 'health-asc':
+      out.sort((a, b) => a.health - b.health || a.level - b.level || byName(a, b));
       break;
     case 'stat-desc': {
       const id = q.sortStat;
