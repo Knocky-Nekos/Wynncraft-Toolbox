@@ -178,7 +178,7 @@ const y = Math.floor(mo / 12);
 const rm = mo % 12;
 return rm > 0 ? `${y}y ${rm}mo ago` : `${y}y ago`;
 };
-const dateShort = (iso: any) => (iso ? new Date(iso).toLocaleDateString() : '-');
+const dateShort = (iso: any) => (iso ? new Date(iso).toLocaleDateString('en-GB') : '-');
 const stat = (v: any) => (v === null || v === undefined ? '-' : fmtNum(v));
 const CLASS_META: Record<string, { name: string; color: string; icon: string }> = {
 archer: { name: 'Archer', color: '#55ff55', icon: '/wynncraft/Items/Weapons/bow.png' },
@@ -949,7 +949,7 @@ class="w-[220px] bg-[#020617] border rounded-lg pl-8 pr-3 py-2 text-[12px] font-
 style={isLocked()
 ? { 'border-color': '#fbbf2440', background: 'rgba(245,158,11,.06)' }
 : { 'border-color': '#334155' }}
-title={isLocked() ? 'Name locked - unlock to change the bound guild. Refresh Data still works.' : undefined}
+title={isLocked() ? 'Name locked - unlock to change the bound guild. Only Refresh Allowed.' : undefined}
 />
 </div>
 <button onClick={p.onRequest} disabled={p.loading()}
@@ -1062,7 +1062,7 @@ title="The Wynncraft API publishes guild XP as a percentage. The raw numbers sho
 <StatTile icon={<MapPin size={10} />} label="Territories" value={fmtNum(g().territories)} hue="#22d3ee" />
 <StatTile icon={<Sword size={10} />} label="Wars" value={fmtNum(g().wars)} hue="#fb7185" />
 <StatTile icon={<Gift size={10} />} label="Raids" value={fmtNum(g().raids)} hue="#c084fc" />
-<StatTile icon={<Calendar size={10} />} label="Founded" value={g().created ? new Date(g().created).toLocaleDateString() : '-'} hue="#94a3b8" />
+<StatTile icon={<Calendar size={10} />} label="Founded" value={g().created ? new Date(g().created).toLocaleDateString('en-GB') : '-'} hue="#94a3b8" />
 </div>
 </Panel>
 <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -1521,6 +1521,7 @@ primaryColor: string;
 currentPlayer: any;
 saveProfile: (updates: any) => Promise<void>;
 }) {
+const flat = () => (props.currentPlayer?.theme?.style || 'flat') === 'flat';
 const [loading, setLoading] = createSignal(false);
 const [error, setError] = createSignal<string | null>(null);
 const [lastProfileId, setLastProfileId] = createSignal(props.currentPlayer?.id);
@@ -1608,8 +1609,16 @@ setLookupLoading(false);
 }
 };
 return (
-<div class="w-full flex flex-col gap-5 pb-14 font-sans">
+<div class={`w-full flex flex-col gap-5 pb-14 font-sans ${flat() ? 'guild-flat' : ''}`}>
 <KitStyles />
+<style>{`
+.guild-flat .rounded,.guild-flat .rounded-sm,.guild-flat .rounded-md,.guild-flat .rounded-lg,
+.guild-flat .rounded-xl,.guild-flat .rounded-2xl,.guild-flat .rounded-3xl,.guild-flat .rounded-full,
+.guild-flat .rounded-bl-lg{border-radius:0}
+.guild-flat .kit-card:hover{transform:none}
+.guild-flat .kit-scroll::-webkit-scrollbar-track{border-radius:0}
+.guild-flat .kit-scroll::-webkit-scrollbar-thumb{border-radius:0}
+`}</style>
 <Hero
 img="/wynncraft/Filter/Rarity/set.webp"
 title="Guild"

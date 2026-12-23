@@ -5,7 +5,6 @@ Sparkles, AlertTriangle, CheckCircle, Sword, BookOpen, Percent, Crown, ChevronRi
 } from 'lucide-solid';
 import { KitStyles, Hero, Panel, Chip, TabPill, Bullet, Countdown, ResetTimer } from './Kit';
 import { RESETS } from '../engine/resetTimers';
-
 export interface Box { name: string; kind: 'buff' | 'debuff' | 'mechanic'; effects: string[] }
 export type Step = string | { n?: string; g?: string };
 export interface Room { title: string; steps: Step[]; boxes?: Box[]; variant?: boolean }
@@ -19,17 +18,14 @@ description: string; rooms: Room[]; loot?: Loot[]; tomes?: string[];
 trivia?: string[]; runeSource?: string;
 rewards?: { aspects?: string; tomes?: string[]; rotating?: string[]; bags?: string[]; weapons?: string[]; accessories?: string[] };
 }
-
 const KIND_STYLE: Record<Box['kind'], { hue: string; label: string }> = {
 buff: { hue: '#34d399', label: 'BUFF' },
 debuff: { hue: '#fb7185', label: 'DEBUFF' },
 mechanic: { hue: '#22d3ee', label: 'MECHANIC' },
 };
-
 const [isGuildRaid, setIsGuildRaid] = createSignal(false);
 const [selectedId, setSelectedId] = createSignal<string>('general');
 const [generalTab, setGeneralTab] = createSignal<'basics' | 'rewards' | 'division' | 'guild'>('basics');
-
 function RoomCard(props: { room: Room; idx: number; accent: string }) {
 const visibleSteps = createMemo(() => {
 const guild = isGuildRaid();
@@ -89,7 +85,6 @@ style={{ color: k.hue, background: `${k.hue}1f` }}>{k.label}</span>
 </div>
 );
 }
-
 // ---------------------------------------------------------------------------
 // GENERAL REFERENCE DATA
 // ---------------------------------------------------------------------------
@@ -105,7 +100,6 @@ const DIVISION_RANKS = [
 { rank: 9, title: 'Master', xp: 3400, total: 10350, perk: '+1 Raid Gambit choice' },
 { rank: 10, title: 'Grandmaster', xp: 10350, total: 20700, perk: 'Prestige rank - no further perks' },
 ];
-
 const GAMBITS = [
 { name: "Anemic's", desc: 'You cannot heal more than 10% max health over 1 second.' },
 { name: "Arcane Incontinent's", desc: 'Main Attacks now cost 5 mana to use.' },
@@ -129,9 +123,7 @@ const GAMBITS = [
 { name: "Sadist's", desc: 'You lose 2% of current HP per second after 6 seconds of not dealing damage.' },
 { name: "Empath's", desc: 'When a player within 6 blocks takes damage, you also take 25% of that damage.' },
 ];
-
 const REWARD_POOL = ['Mastery Tomes', 'Raid-Exclusive Equipment', 'Wards', 'Emeralds', 'Crafter Bags', 'Charms', 'Powders', 'Corkian Amplifiers', 'Ability Shards'];
-
 // ---------------------------------------------------------------------------
 // RAID DATA
 // ---------------------------------------------------------------------------
@@ -211,7 +203,6 @@ trivia: [
 'Below level 105, +x/3s Poison buffs are scaled down by raid scaling.',
 ],
 };
-
 const orphion: Entry = {
 id: 'orphion', name: "Orphion's Nexus of Light", kind: 'raid',
 minLevel: 79, players: '4', quest: 'The Realm of Light', cost: '1 Uth Rune', coords: '-732, -6499',
@@ -304,7 +295,6 @@ trivia: [
 '"Infection Ad Infinitum" roughly translates from Latin as "Infection to Infinity".',
 ],
 };
-
 const colossus: Entry = {
 id: 'colossus', name: 'The Canyon Colossus', kind: 'raid',
 minLevel: 95, players: '4', quest: 'The Breaking Point', cost: '1 Tol Rune', coords: '721, -4452',
@@ -376,7 +366,6 @@ trivia: [
 'The nearest town is Kandon-Beda, reached through a passage south of the entrance - restock and repair there.',
 ],
 };
-
 const nameless: Entry = {
 id: 'nameless', name: 'The Nameless Anomaly', kind: 'raid',
 minLevel: 103, players: '4', quest: 'A Journey Further', cost: '1 Tol Rune', coords: '1071, -830',
@@ -458,7 +447,6 @@ trivia: [
 'There is a Tol Altar nearby in the Ruined Olmic City to convert lesser runes.',
 ],
 };
-
 const wartorn: Entry = {
 id: 'wartorn', name: 'The Wartorn Palace', kind: 'raid',
 minLevel: 119, players: '4', quest: 'Apotheosis', cost: '1 Ek Rune', coords: '-1625, -674',
@@ -543,21 +531,18 @@ trivia: [
 'Multiple silhouetted Annihilations can be seen in the background while you are in the Realm of War.',
 ],
 };
-
 const RAIDS: Entry[] = [grootslangs, orphion, colossus, nameless, wartorn];
 const RAID_HUE: Record<string, string> = {
 grootslangs: '#55ff55', orphion: '#ffdf71', colossus: '#f59e0b', nameless: '#c084fc', wartorn: '#fb7185'
 };
-
 const ResetPill = (p: { label: string; target: () => Date; hue: string }) => (
 <span class="flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-bold shrink-0"
 style={{ color: p.hue, 'border-color': `${p.hue}44`, background: `${p.hue}12` }}>
 <Timer size={10} class="shrink-0" />
-<span class="uppercase tracking-wider opacity-80">{p.label}</span>
+<span class="uppercase tracking-wider opacity-95">{p.label}</span>
 <Countdown target={p.target} accent={p.hue} class="text-[11px]" />
 </span>
 );
-
 const LootBox = (p: { title: string; hue: string; note?: string; items?: string[]; text?: string }) => (
 <div class="rounded-xl border p-3 flex flex-col gap-1.5"
 style={{ 'border-color': `${p.hue}33`, background: `linear-gradient(150deg, ${p.hue}0d, rgba(6,10,22,.9))` }}>
@@ -574,20 +559,18 @@ style={{ color: p.hue, 'border-color': `${p.hue}33`, background: `${p.hue}12` }}
 </Show>
 </div>
 );
-
 const GENERAL_TABS = [
 { id: 'basics' as const, label: 'How Raids Work', icon: <BookOpen size={13} /> },
 { id: 'rewards' as const, label: 'Rewards & Pulls', icon: <Gift size={13} /> },
 { id: 'division' as const, label: 'Division & Gambits', icon: <Crown size={13} /> },
 { id: 'guild' as const, label: 'Guild Raids', icon: <Shield size={13} /> },
 ];
-
-export default function Raids(props: { primaryColor: string }) {
+export default function Raids(props: { primaryColor: string; currentPlayer?: any }) {
 const P = () => props.primaryColor || '#4f46e5';
+const flat = () => (props.currentPlayer?.theme?.style || 'flat') === 'flat';
 const selected = createMemo(() => RAIDS.find(e => e.id === selectedId()) || null);
 const hue = () => (selected() ? RAID_HUE[selected()!.id] || P() : P());
 let detailRef!: HTMLDivElement;
-
 // The sticky header (hero) is measured live so the tab bar and the raid list
 // always park exactly below it, at any window size or wrapping state.
 let headerRef!: HTMLDivElement;
@@ -599,11 +582,9 @@ const ro = new ResizeObserver(measure);
 if (headerRef) ro.observe(headerRef);
 onCleanup(() => ro.disconnect());
 });
-
 createEffect(on([selectedId, generalTab], () => {
 requestAnimationFrame(() => detailRef?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 }, { defer: true }));
-
 const roomGroups = createMemo(() => {
 const groups: { key: string; label: string | null; rooms: { room: Room; idx: number }[] }[] = [];
 (selected()?.rooms || []).forEach((room, idx) => {
@@ -615,16 +596,21 @@ g.rooms.push({ room, idx });
 });
 return groups;
 });
-
 return (
-<div class="w-full flex flex-col gap-4 font-sans pb-10">
+<div class={`w-full flex flex-col gap-4 font-sans pb-10 ${flat() ? 'raids-flat' : ''}`}>
 <KitStyles />
-
-{/* STICKY HEADER - hero + Guild Raid toggle stay pinned. Fully opaque so
-    nothing scrolling underneath can show through. */}
+<style>{`
+.raids-flat [class*="rounded"]{border-radius:0}
+.raids-flat .kit-card:hover{transform:none}
+.raids-flat .kit-scroll::-webkit-scrollbar-track{border-radius:0}
+.raids-flat .kit-scroll::-webkit-scrollbar-thumb{border-radius:0}
+`}</style>
+{/* STICKY HEADER - transparent wrapper (no solid block). The Hero itself is
+near-opaque (solid) so scrolling content never bleeds through. */}
 <div ref={headerRef}
-class="sticky top-0 z-30 -mx-2 px-2 pt-2 pb-2 bg-[#020617] shadow-[0_14px_28px_-18px_rgba(0,0,0,0.95)]">
+class="sticky top-0 z-30 -mx-2 px-2 pt-2 pb-2">
 <Hero
+solid
 img="/wynncraft/Filter/Type/weapons.webp"
 title="Raids"
 sub="Start with General Info, then pick a raid for its room-by-room walkthrough."
@@ -648,7 +634,6 @@ title="Guild Raids add mechanics and change boss behaviour. Toggle to see the di
 }
 />
 </div>
-
 <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
 {/* STICKY LIST - parks below the measured header, own scrollbar */}
 <div class="xl:col-span-3 xl:sticky self-start w-full" style={{ top: (headerH() + 8) + 'px' }}>
@@ -704,15 +689,15 @@ style={{ color: c, 'border-color': `${c}55`, background: `${c}15` }}>Lv.{e.minLe
 </div>
 </div>
 </div>
-
 {/* DETAIL - natural height, page scrolls */}
 <div ref={detailRef} class="xl:col-span-9 flex flex-col gap-4 min-w-0"
 style={{ 'scroll-margin-top': (headerH() + 8) + 'px' }}>
-{/* STICKY tab / meta bar - pins directly below the hero, fully opaque */}
-<div class="sticky z-20 -mx-1 px-1 py-1 bg-[#020617]" style={{ top: headerH() + 'px' }}>
+{/* STICKY tab / meta bar - transparent wrapper; the bar itself is a
+near-opaque gradient so pills stay readable over scrolling content. */}
+<div class="sticky z-20" style={{ top: headerH() + 'px' }}>
 <Show when={selectedId() === 'general'} fallback={
 <div class="rounded-xl border px-3 py-2.5 flex flex-wrap items-center gap-2"
-style={{ 'border-color': `${hue()}44`, background: `linear-gradient(120deg, ${hue()}14, rgba(6,10,22,.97))` }}>
+style={{ 'border-color': `${hue()}66`, background: `linear-gradient(120deg, ${hue()}1f, rgba(34,211,238,.10)), #0b1120` }}>
 <span class="text-[13px] font-black text-white mr-1">{selected()?.name}</span>
 <Show when={selected()?.players}><Chip hue="#94a3b8"><Users size={9} class="inline mr-1" />{selected()!.players} players</Chip></Show>
 <Show when={selected()?.cost}><Chip hue="#fbbf24"><KeyRound size={9} class="inline mr-1" />{selected()!.cost}</Chip></Show>
@@ -723,14 +708,14 @@ style={{ 'border-color': `${hue()}44`, background: `linear-gradient(120deg, ${hu
 <Show when={isGuildRaid()}><Chip hue="#fbbf24"><Shield size={9} class="inline mr-1" />Guild mode</Chip></Show>
 </div>
 }>
-<div class="flex flex-wrap gap-1.5">
+<div class="flex flex-wrap gap-1.5 rounded-xl border px-2 py-2"
+style={{ 'border-color': `${P()}55`, background: `linear-gradient(120deg, ${P()}1f, rgba(34,211,238,.10)), #0b1120` }}>
 <For each={GENERAL_TABS}>{t => (
 <TabPill active={generalTab() === t.id} onClick={() => setGeneralTab(t.id)} accent={P()} icon={t.icon}>{t.label}</TabPill>
 )}</For>
 </div>
 </Show>
 </div>
-
 {/* GENERAL INFO */}
 <Show when={selectedId() === 'general'}>
 <Show when={generalTab() === 'basics'}>
@@ -931,7 +916,6 @@ style={{ 'border-color': `${row.c}33`, background: `${row.c}0a` }}>
 </div>
 </Show>
 </Show>
-
 {/* RAID DETAIL */}
 <Show when={selected()}>
 <div class="relative overflow-hidden rounded-2xl border p-4 flex flex-col gap-3 kit-up"

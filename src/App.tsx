@@ -1,3 +1,4 @@
+// src/App.tsx
 import { createSignal, createEffect, onMount, onCleanup, Show, For, createMemo } from 'solid-js';
 import {
 Menu, User, Users, RefreshCw, CheckCircle, Plus, Download, Upload, Image as ImageIcon, Sliders, Trash2,
@@ -18,6 +19,7 @@ import SavedBuilds from './components/SavedBuilds';
 import Crafting from './components/Crafting';
 import Mounts, { type MountTab } from './components/Mounts';
 import Materials from './components/Materials';
+import WynnMap from './components/Map';
 import Raids from './components/Raids';
 import Lootruns from './components/Lootruns';
 import Annihilation from './components/Annihilation';
@@ -26,10 +28,9 @@ import Characters from './components/Characters';
 import Guild from './components/Guild';
 import WynnAccount from './components/WynnAccount';
 import SkinMaker from './components/SkinMaker';
-
-const APP_VERSION = '1.1.0'; // keep in sync with package.json
-const defaultTheme: Theme = { primaryColor: '#4f46e5', bgImage: '', bgBlur: 8 };
-
+import WarPlanner from './components/WarPlanner';
+const APP_VERSION = '1.1.1'; // keep in sync with package.json
+const defaultTheme: Theme = { primaryColor: '#4f46e5', bgImage: '', bgBlur: 8, style: 'flat' };
 const splash = (pct: number, label: string) => {
 try { (window as any).wynnApi?.splashProgress?.(pct, label); } catch {}
 };
@@ -50,7 +51,6 @@ const b = parseInt(n.slice(4, 6), 16) / 255;
 const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
 return L > 0.55 ? '#06101f' : '#ffffff';
 };
-
 const IconSplit = (p: { size?: number }) => (
 <svg width={p.size || 14} height={p.size || 14} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 <rect x="3" y="4" width="18" height="16" rx="2" /><line x1="12" y1="4" x2="12" y2="20" />
@@ -71,7 +71,6 @@ const IconExpand = (p: { size?: number }) => (
 <path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 3l-7 7" /><path d="M3 21l7-7" />
 </svg>
 );
-
 export default function App() {
 if (typeof window !== 'undefined' && !(window as any).__toolboxPatched) {
 (window as any).__toolboxPatched = true;
@@ -107,7 +106,6 @@ const orig = navigator.clipboard.writeText.bind(navigator.clipboard);
 }
 } catch (e) { /* keep going */ }
 }
-
 const [activeTab, setActiveTab] = createSignal<string>('dashboard');
 const [isMobileMenuOpen, setIsMobileMenuOpen] = createSignal(false);
 const [savedBuildsCategory, setSavedBuildsCategory] = createSignal<'Builds' | 'Crafted Items'>('Builds');
@@ -123,7 +121,6 @@ const [appConfirmCallback, setAppConfirmCallback] = createSignal<(() => void) | 
 const showAlert = (msg: string) => { setAppAlertMessage(msg); setAppAlertOpen(true); };
 const showConfirm = (msg: string, cb: () => void) => { setAppConfirmMessage(msg); setAppConfirmCallback(() => cb); setAppConfirmOpen(true); };
 const handleConfirmAction = () => { const cb = appConfirmCallback(); if (cb) cb(); setAppConfirmOpen(false); setAppConfirmCallback(null); };
-
 const [players, setPlayers] = createSignal<PlayerProfile[]>([
 { id: 'p1', name: 'New Player', profilePic: '', theme: { ...defaultTheme }, builds: [], mounts: [] }
 ]);
@@ -134,7 +131,6 @@ const [dbStatus, setDbStatus] = createSignal<any>({ lastUpdated: null, counts: {
 const [errorMsg, setErrorMsg] = createSignal<string | null>(null);
 const [scope, setScope] = createSignal<BackupScopeData | null>(null);
 const engineInfo = createMemo(() => dbStatus().engine || scope()?.engine || null);
-
 // ================= DUAL VIEW STATE =================
 const [splitMode, setSplitMode] = createSignal(false);
 const [paneA, setPaneA] = createSignal('catalogue');
@@ -145,7 +141,6 @@ const [dragging, setDragging] = createSignal(false);
 const [winW, setWinW] = createSignal(typeof window !== 'undefined' ? window.innerWidth : 1400);
 let splitRef!: HTMLDivElement;
 const stacked = createMemo(() => splitStacked() || winW() < 900);
-
 const refreshStatus = async () => {
 try { const res = await window.wynnApi.getDbStatus(); if (res.success) setDbStatus(res.data); } catch {}
 };
@@ -166,7 +161,6 @@ setPlayers(safePlayers);
 setActivePlayerId(profileRes.data.activePlayerId);
 }
 };
-
 onMount(async () => {
 const t0 = Date.now();
 try {
@@ -194,11 +188,12 @@ splash(100, 'Ready');
 try { await (window as any).wynnApi?.appReady?.(); } catch {}
 }
 });
-
 const currentPlayer = () => players().find(p => p.id === activePlayerId()) || players()[0];
 const accent = () => currentPlayer().theme.primaryColor;
 const accentText = () => readableOn(accent());
-
+const themeStyle = () => (currentPlayer().theme.style || 'flat') as 'glass' | 'flat';
+const flat = () => themeStyle() === 'flat';
+const scrim = () => flat() ? 'bg-black/60' : 'bg-black/60 backdrop-blur-sm';
 const updatePlayer = async (updates: Partial<PlayerProfile>) => {
 const updatedPlayers = players().map(p => p.id === activePlayerId() ? { ...p, ...updates } : p);
 setPlayers(updatedPlayers);
@@ -320,11 +315,9 @@ handleSwitchPlayer(imported.id);
 reader.readAsText(file);
 (e.target as HTMLInputElement).value = '';
 };
-
 createEffect(() => {
 if (activeTab() === 'settings' || activeTab() === 'dashboard') { refreshStatus(); refreshScope(); }
 });
-
 const [updateCheck, setUpdateCheck] = createSignal<UpdateCheckData | null>(null);
 const [checking, setChecking] = createSignal(false);
 const [checkError, setCheckError] = createSignal<string | null>(null);
@@ -372,14 +365,12 @@ showToast('Databases and engine updated.', 'success');
 } catch (err: any) { setErrorMsg(err.message || "A fatal error occurred."); }
 finally { setIsUpdating(false); }
 };
-
 const [backupBusy, setBackupBusy] = createSignal<'idle' | 'export' | 'inspect' | 'restore'>('idle');
 const [backupNote, setBackupNote] = createSignal<string | null>(null);
 const [backupError, setBackupError] = createSignal<string | null>(null);
 const [pendingBackup, setPendingBackup] = createSignal<BackupManifest | null>(null);
 const [restoreOpen, setRestoreOpen] = createSignal(false);
 const [needsRestart, setNeedsRestart] = createSignal(false);
-
 const handleExportBackup = async () => {
 setBackupBusy('export'); setBackupError(null); setBackupNote(null);
 try {
@@ -427,7 +418,6 @@ finally { setPendingBackup(null); setBackupBusy('idle'); }
 const doRestart = async () => {
 try { await (window as any).wynnApi?.restartApp?.(); } catch {}
 };
-
 const NAV_GROUPS = [
 { title: 'WYNNBUILDER', items: [
 { id: 'catalogue', label: 'Item Catalogue', icon: '/wynncraft/Items/Etc/Catalogue.png' },
@@ -438,10 +428,12 @@ const NAV_GROUPS = [
 { title: 'TOOLS & UTILS', items: [
 { id: 'characters', label: 'Characters', icon: '/wynncraft/Items/Etc/Character.png' },
 { id: 'guild', label: 'Guild', icon: '/wynncraft/Filter/Rarity/set.webp' },
+{ id: 'war-planner', label: 'War Planner', icon: '/wynncraft/Items/Etc/WarPlanner.png' },
 { id: 'mounts', label: 'Mount Calculator', icon: '/wynncraft/Items/Etc/Horse.png' },
 { id: 'skin-maker', label: 'Pixel Studio', icon: '/wynncraft/Items/Etc/PixelStudio.png' }
 ] },
 { title: 'INFORMATION', items: [
+{ id: 'map', label: 'World Map', icon: '/wynncraft/Items/Etc/Map.png' },
 { id: 'materials', label: 'Gathering', icon: '/wynncraft/Filter/Type/materials.webp' },
 { id: 'raids', label: 'Raids', icon: '/wynncraft/Filter/Type/weapons.webp' },
 { id: 'lootruns', label: 'Lootruns', icon: '/wynncraft/Items/Etc/MythicBox.png' },
@@ -460,7 +452,13 @@ if (id === 'dashboard') return { label: 'Dashboard', icon: '/wynncraft/Items/Etc
 for (const g of NAV_GROUPS) for (const it of g.items) if (it.id === id) return it;
 return { label: id, icon: '/wynncraft/Items/Frame/square.png' };
 };
-
+// Compact nav item - tighter vertical rhythm so more tabs fit without scrolling.
+const navCls = (on: boolean) =>
+`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition-all ${
+on ? (flat() ? '' : 'shadow-lg') : flat() ? 'text-slate-400 hover:bg-[#22252d] hover:text-slate-200' : 'text-slate-400 hover:bg-[#1e293b]'
+}`;
+const navStyle = (on: boolean) =>
+on ? { 'background-color': accent(), color: flat() ? accentText() : 'white' } : {};
 // ================= DUAL VIEW LOGIC =================
 const navigate = (tab: string) => {
 if (splitMode()) {
@@ -497,7 +495,6 @@ setPaneB(id);
 }
 };
 const swapPanes = () => { const a = paneA(); setPaneA(paneB()); setPaneB(a); };
-
 const startDrag = (e: PointerEvent) => {
 e.preventDefault();
 try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch {}
@@ -522,7 +519,6 @@ else if (k === 'Home') { e.preventDefault(); setSplitRatio(0.25); }
 else if (k === 'End') { e.preventDefault(); setSplitRatio(0.75); }
 else if (k === 'Enter' || k === ' ') { e.preventDefault(); setSplitRatio(0.5); }
 };
-
 onMount(() => {
 const onResize = () => setWinW(window.innerWidth);
 const onKey = (e: KeyboardEvent) => {
@@ -535,7 +531,6 @@ window.removeEventListener('resize', onResize);
 window.removeEventListener('keydown', onKey);
 });
 });
-
 const infoRow = (label: string, value: any, color = '#e2e8f0') => (
 <div class="flex justify-between items-baseline gap-2 text-xs">
 <span class="text-slate-400">{label}</span>
@@ -548,7 +543,6 @@ const cmpRow = (label: string, value: any, color: string, icon?: any) => (
 <span class="font-mono font-bold truncate" style={{ color }} title={String(value)}>{value}</span>
 </div>
 );
-
 // ================= TAB RENDERER =================
 const renderTab = (id: string) => (
 <>
@@ -583,15 +577,16 @@ appVersion={APP_VERSION}
 <Show when={id === 'saved-builds'}><SavedBuilds primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} saveProfile={saveProfileData} setActiveTab={navigate} category={savedBuildsCategory()} setCategory={setSavedBuildsCategory} /></Show>
 <Show when={id === 'characters'}><Characters primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} saveProfile={saveProfileData} setActiveTab={navigate} /></Show>
 <Show when={id === 'guild'}><Guild primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} saveProfile={saveProfileData} /></Show>
+<Show when={id === 'war-planner'}><WarPlanner primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} saveProfile={saveProfileData} setActiveTab={navigate} /></Show>
 <Show when={id === 'mounts'}><Mounts primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} saveProfile={saveProfileData} activeTab={mountsTab()} setActiveTab={setMountsTab} /></Show>
 <Show when={id === 'skin-maker'}><SkinMaker primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} saveProfile={saveProfileData} /></Show>
-<Show when={id === 'materials'}><Materials primaryColor={currentPlayer().theme.primaryColor} /></Show>
-<Show when={id === 'raids'}><Raids primaryColor={currentPlayer().theme.primaryColor} /></Show>
-<Show when={id === 'lootruns'}><Lootruns primaryColor={currentPlayer().theme.primaryColor} /></Show>
-<Show when={id === 'annihilation'}><Annihilation primaryColor={currentPlayer().theme.primaryColor} /></Show>
+<Show when={id === 'map'}><WynnMap primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} saveProfile={saveProfileData} setActiveTab={navigate} /></Show>
+<Show when={id === 'materials'}><Materials primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} /></Show>
+<Show when={id === 'raids'}><Raids primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} /></Show>
+<Show when={id === 'lootruns'}><Lootruns primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} /></Show>
+<Show when={id === 'annihilation'}><Annihilation primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} /></Show>
 <Show when={id === 'wynndle'}><Wynndle primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} saveProfile={saveProfileData} /></Show>
-<Show when={id === 'about'}><About primaryColor={currentPlayer().theme.primaryColor} appVersion={APP_VERSION} dbStatus={dbStatus()} scope={scope()} /></Show>
-
+<Show when={id === 'about'}><About primaryColor={currentPlayer().theme.primaryColor} currentPlayer={currentPlayer()} appVersion={APP_VERSION} dbStatus={dbStatus()} scope={scope()} /></Show>
 {/* ================= SETTINGS & DATA ================= */}
 <Show when={id === 'settings'}>
 <div class="w-full flex flex-col gap-5 pb-14 font-sans">
@@ -841,12 +836,81 @@ note="Easily switch between different save files">
 <label class="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-800 border border-slate-600 text-slate-200 text-xs font-bold rounded cursor-pointer hover:bg-slate-700 transition-colors shadow-md"><Upload size={14} /> Import (.wtp)<input type="file" accept=".wtp,.json" class="hidden" onChange={handleImportProfile} /></label>
 </div>
 <p class="text-[10px] text-slate-500 leading-relaxed">
-Profile files carry everything on this profile - builds, mounts, skins, notes and your fetched Characters / Guild data.
+Profile files carry everything on this profile - builds, mounts, skins, notes, map markers and your fetched Characters / Guild data.
 Backups deliberately exclude profiles so a restore never wipes your saves. Your Wynncraft login is stored separately and never exported.
 </p>
 </Panel>
 <Panel title="App Personalization" icon={<Palette size={15} />} accent="#fb7185" delay={120}
 note="Customize the look and feel">
+{/* ---- INTERFACE STYLE: Glass vs Flat ---- */}
+<div class="bg-[#020617]/50 border border-slate-700/80 rounded-lg p-3 flex flex-col gap-2.5">
+<div class="flex items-center justify-between gap-2">
+<div class="flex flex-col">
+<span class="text-sm font-bold text-white mb-0.5">Interface Style</span>
+<span class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Glass or Flat</span>
+</div>
+<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded border uppercase"
+style={{ color: accent(), 'border-color': `${accent()}55`, background: `${accent()}14` }}>
+{themeStyle()}
+</span>
+</div>
+<div class="grid grid-cols-2 gap-2">
+{/* GLASS PREVIEW - inline border-radius so the .app-flat rule cannot strip curves */}
+<button onClick={() => updatePlayer({ theme: { ...currentPlayer().theme, style: 'glass' } })}
+class="relative text-left p-2.5 border transition-all"
+style={{
+'border-radius': '0.5rem',
+'border-color': themeStyle() === 'glass' ? accent() : '#334155',
+'background': themeStyle() === 'glass' ? `${accent()}14` : '#0b1120',
+'box-shadow': themeStyle() === 'glass' ? `0 0 10px ${accent()}33` : 'none'
+}}
+title="The original style - gradients, glow and soft translucency">
+<Show when={themeStyle() === 'glass'}>
+<span class="absolute top-1.5 right-1.5 z-10" style={{ color: accent() }}><CheckCircle size={14} /></span>
+</Show>
+<div class="overflow-hidden relative"
+style={{
+'height': '2.75rem',
+'border-radius': '0.375rem',
+'border': '1px solid rgba(255,255,255,0.15)',
+'background': 'linear-gradient(135deg, rgba(99,102,241,.5), rgba(34,211,238,.3) 60%, rgba(85,255,85,.18))'
+}}>
+<div class="absolute left-1.5 top-1.5 right-5 h-2" style={{ 'border-radius': '9999px', background: 'rgba(255,255,255,0.25)' }} />
+<div class="absolute left-1.5 top-5 w-9 h-4" style={{ 'border-radius': '0.375rem', background: 'rgba(255,255,255,0.20)', border: '1px solid rgba(255,255,255,0.25)' }} />
+<div class="absolute right-1.5 bottom-1.5 w-4 h-4" style={{ 'border-radius': '9999px', background: 'rgba(255,255,255,0.20)', border: '1px solid rgba(255,255,255,0.25)' }} />
+</div>
+<span class="block text-[11px] font-black text-white mt-2">Liquid Gl(ASS)</span>
+<span class="block text-[9px] text-slate-500 font-semibold leading-snug">Old Shitty Style - glow, blur & gradients</span>
+</button>
+{/* FLAT PREVIEW - inline border-radius:0 so it is always square */}
+<button onClick={() => updatePlayer({ theme: { ...currentPlayer().theme, style: 'flat' } })}
+class="relative text-left p-2.5 border transition-all"
+style={{
+'border-radius': '0',
+'border-color': themeStyle() === 'flat' ? accent() : '#334155',
+'background': themeStyle() === 'flat' ? `${accent()}14` : '#0b1120'
+}}
+title="Sharp corners, solid surfaces, no blur">
+<Show when={themeStyle() === 'flat'}>
+<span class="absolute top-1.5 right-1.5 z-10" style={{ color: accent() }}><CheckCircle size={14} /></span>
+</Show>
+<div class="overflow-hidden relative border"
+style={{
+'height': '2.75rem',
+'border-radius': '0',
+'background': '#2d3038',
+'border-color': '#3a3e48',
+'border-left': `3px solid ${accent()}`
+}}>
+<div class="absolute left-1.5 top-1.5 right-5 h-2" style={{ background: '#3a3e48' }} />
+<div class="absolute left-1.5 top-5 w-9 h-4 border" style={{ background: '#1d1f25', 'border-color': '#3a3e48' }} />
+<div class="absolute right-1.5 bottom-1.5 w-4 h-4" style={{ background: accent() }} />
+</div>
+<span class="block text-[11px] font-black text-white mt-2">Flat</span>
+<span class="block text-[9px] text-slate-500 font-semibold leading-snug">Sharp corners, solid & flat</span>
+</button>
+</div>
+</div>
 <div class="flex items-center justify-between bg-[#020617]/50 border border-slate-700/80 rounded-lg p-3">
 <div class="flex flex-col">
 <span class="text-sm font-bold text-white mb-0.5">Primary Color</span>
@@ -888,10 +952,9 @@ note="Customize the look and feel">
 </Show>
 </>
 );
-
 const PaneHeader = (p: { pane: 'a' | 'b'; tab: () => string; dot: string }) => (
-<div class="h-11 shrink-0 flex items-center gap-2 px-2.5 border-b border-[#1e293b] bg-[#0f172a]/85 backdrop-blur-md">
-<span class="w-2 h-2 rounded-full shrink-0" style={{ background: p.dot, 'box-shadow': `0 0 8px ${p.dot}88` }} />
+<div class={`h-11 shrink-0 flex items-center gap-2 px-2.5 border-b ${flat() ? 'border-[#2a2e38] bg-[#15171c]' : 'border-[#1e293b] bg-[#0f172a]/85 backdrop-blur-md'}`}>
+<span class="w-2 h-2 rounded-full shrink-0" style={{ background: p.dot, 'box-shadow': flat() ? 'none' : `0 0 8px ${p.dot}88` }} />
 <img src={tabMeta(p.tab()).icon} class="w-4 h-4 object-contain shrink-0" style={{ 'image-rendering': 'pixelated' }} />
 <select
 value={p.tab()}
@@ -912,9 +975,8 @@ title="Show this tab full screen (exit dual view)">
 </button>
 </div>
 );
-
 return (
-<div class="flex h-screen w-full font-sans overflow-hidden transition-colors duration-500 relative" style={{ "background-color": currentPlayer().theme.bgImage ? '#000' : '#020617', color: '#f8fafc' }}>
+<div class={`flex h-screen w-full font-sans overflow-hidden transition-colors duration-500 relative ${flat() ? 'app-flat' : ''}`} style={{ "background-color": currentPlayer().theme.bgImage ? '#000' : '#020617', color: '#f8fafc' }}>
 <Toaster />
 <KitStyles />
 <style>{`
@@ -924,13 +986,24 @@ return (
 .wt-div:hover .wt-dot{background:var(--wt-accent);transform:scale(1.3)}
 .wt-div:focus-visible .wt-div-bar{border-color:var(--wt-accent);box-shadow:0 0 0 2px var(--wt-accent-soft)}
 .wt-div:focus-visible .wt-dot{background:var(--wt-accent)}
+/* ---- FLAT SHELL: square corners, no hover-lift, square scrollbars ---- */
+.app-flat [class*="rounded"]{border-radius:0}
+.app-flat .kit-card:hover{transform:none}
+.app-flat .custom-scrollbar::-webkit-scrollbar-thumb{border-radius:0}
+.app-flat .kit-scroll::-webkit-scrollbar-track{border-radius:0}
+.app-flat .kit-scroll::-webkit-scrollbar-thumb{border-radius:0}
+.app-flat .wt-div:hover .wt-dot{transform:none}
+.app-flat .kit-range::-webkit-slider-thumb{border-radius:0}
+.app-flat .kit-range::-moz-range-thumb{border-radius:0}
+/* ---- Keep the style previews looking correct regardless of current theme ---- */
+.app-flat .style-preview-glass,
+.app-flat .style-preview-glass *{border-radius:inherit}
 `}</style>
-
 {/* FLOATING DUAL-VIEW CONTROL */}
-<div class="fixed top-2.5 right-3 z-[120] flex items-center gap-1 rounded-xl border px-1.5 py-1.5 backdrop-blur-md shadow-lg transition-colors"
+<div class={`fixed top-2.5 right-3 z-[120] flex items-center gap-1 rounded-xl border px-1.5 py-1.5 shadow-lg transition-colors ${flat() ? '' : 'backdrop-blur-md'}`}
 style={splitMode()
-? { 'border-color': `${accent()}66`, background: 'rgba(15,23,42,.88)', 'box-shadow': `0 0 16px ${accent()}33` }
-: { 'border-color': 'rgba(51,65,85,.7)', background: 'rgba(15,23,42,.85)' }}>
+? { 'border-color': `${accent()}66`, background: flat() ? '#1d2027' : 'rgba(15,23,42,.88)', 'box-shadow': flat() ? 'none' : `0 0 16px ${accent()}33` }
+: { 'border-color': flat() ? '#3a3e48' : 'rgba(51,65,85,.7)', background: flat() ? '#1d2027' : 'rgba(15,23,42,.85)' }}>
 <Show when={splitMode()}>
 <button onClick={swapPanes}
 class="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-[#1e293b] transition-colors"
@@ -961,9 +1034,8 @@ title="Open two tabs side by side (Alt+S)">
 </button>
 </Show>
 </div>
-
 <Show when={appAlertOpen()}>
-<div class="fixed inset-0 z-[300] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setAppAlertOpen(false)}>
+<div class={`fixed inset-0 z-[300] flex items-center justify-center ${scrim()}`} onClick={() => setAppAlertOpen(false)}>
 <div class="bg-[#181a1b] border border-[#2e3033] rounded-lg p-6 shadow-2xl flex flex-col gap-4 w-full max-w-sm mx-4" onClick={e => e.stopPropagation()}>
 <div class="flex justify-between items-center mb-2">
 <h3 class="text-white font-bold tracking-widest uppercase flex items-center gap-2"><AlertTriangle size={18} class="text-amber-400" /> Notice</h3>
@@ -977,7 +1049,7 @@ title="Open two tabs side by side (Alt+S)">
 </div>
 </Show>
 <Show when={appConfirmOpen()}>
-<div class="fixed inset-0 z-[300] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setAppConfirmOpen(false)}>
+<div class={`fixed inset-0 z-[300] flex items-center justify-center ${scrim()}`} onClick={() => setAppConfirmOpen(false)}>
 <div class="bg-[#181a1b] border border-[#2e3033] rounded-lg p-6 shadow-2xl flex flex-col gap-4 w-full max-w-sm mx-4" onClick={e => e.stopPropagation()}>
 <div class="flex justify-between items-center mb-2">
 <h3 class="text-white font-bold tracking-widest uppercase flex items-center gap-2"><AlertTriangle size={18} class="text-amber-400" /> Confirm Action</h3>
@@ -992,7 +1064,7 @@ title="Open two tabs side by side (Alt+S)">
 </div>
 </Show>
 <Show when={restoreOpen() && pendingBackup()}>
-<div class="fixed inset-0 z-[300] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={cancelRestore}>
+<div class={`fixed inset-0 z-[300] flex items-center justify-center ${scrim()}`} onClick={cancelRestore}>
 <div class="bg-[#181a1b] border border-[#2e3033] rounded-lg p-6 shadow-2xl flex flex-col gap-4 w-full max-w-md mx-4" onClick={e => e.stopPropagation()}>
 <div class="flex items-center justify-between">
 <h3 class="text-white font-bold tracking-widest uppercase flex items-center gap-2"><ArchiveRestore size={18} class="text-cyan-400" /> Restore Offline Backup</h3>
@@ -1019,7 +1091,7 @@ Your player profiles, builds and mounts are <strong>not touched</strong>.
 </div>
 </Show>
 <Show when={isDeleteModalOpen()}>
-<div class="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setIsDeleteModalOpen(false)}>
+<div class={`fixed inset-0 z-[200] flex items-center justify-center ${scrim()}`} onClick={() => setIsDeleteModalOpen(false)}>
 <div class="bg-[#181a1b] border border-[#2e3033] rounded-lg p-6 shadow-2xl flex flex-col gap-4 w-full max-w-sm mx-4" onClick={e => e.stopPropagation()}>
 <div class="flex justify-between items-center mb-2">
 <h3 class="text-white font-bold tracking-widest uppercase flex items-center gap-2"><Trash2 size={18} class="text-rose-400" /> Delete Profile</h3>
@@ -1033,30 +1105,32 @@ Your player profiles, builds and mounts are <strong>not touched</strong>.
 </div>
 </div>
 </Show>
-
 <Show when={currentPlayer().theme.bgImage}>
 <div class="absolute inset-0 z-0 bg-cover bg-center transition-all duration-500" style={{ "background-image": `url(${currentPlayer().theme.bgImage})` }} />
 <div class="absolute inset-0 z-0 bg-black/40 transition-all duration-500" style={{ "backdrop-filter": `blur(${currentPlayer().theme.bgBlur}px)` }} />
 </Show>
-<Show when={isMobileMenuOpen() && !splitMode()}><div class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 md:hidden" onClick={() => setIsMobileMenuOpen(false)} /></Show>
+<Show when={isMobileMenuOpen() && !splitMode()}><div class={`fixed inset-0 ${scrim()} z-40 md:hidden`} onClick={() => setIsMobileMenuOpen(false)} /></Show>
 <Show when={isProfileMenuOpen() && !splitMode()}><div class="fixed inset-0 z-40" onClick={() => setIsProfileMenuOpen(false)} /></Show>
-
-{/* SIDEBAR (hidden while dual view is active) */}
+{/* SIDEBAR (hidden while dual view is active) - COMPACT in both styles */}
 <Show when={!splitMode()}>
-<aside class={`fixed md:static inset-y-0 left-0 z-50 w-64 bg-[#0f172a]/90 backdrop-blur-md border-r border-[#1e293b]/50 flex flex-col transition-transform duration-300 ${isMobileMenuOpen() ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-<div class="h-32 w-full flex items-center justify-start border-b border-[#1e293b]/50 shrink-0 px-5 py-4">
+<aside class={`fixed md:static inset-y-0 left-0 z-50 w-64 flex flex-col transition-transform duration-300 ${
+flat() ? 'bg-[#15171c] border-r border-[#2a2e38]' : 'bg-[#0f172a]/90 backdrop-blur-md border-r border-[#1e293b]/50'
+} ${isMobileMenuOpen() ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
+<div class={`h-24 w-full flex items-center justify-start shrink-0 px-4 py-3 border-b ${flat() ? 'border-[#2a2e38]' : 'border-[#1e293b]/50'}`}>
 <img src="/Toolbox.png" class="w-full h-full object-contain object-left drop-shadow-md" alt="Wynncraft Toolbox" />
 </div>
-<nav class="flex-1 overflow-y-auto py-6 px-4 space-y-6 custom-scrollbar">
-<button onClick={() => { navigate('dashboard'); setIsMobileMenuOpen(false); }} style={activeTab() === 'dashboard' ? { "background-color": currentPlayer().theme.primaryColor, "color": "white" } : {}} class={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all ${activeTab() === 'dashboard' ? 'shadow-lg' : 'text-slate-400 hover:bg-[#1e293b]'}`}>
+<nav class="flex-1 overflow-y-auto py-3 px-3 space-y-4 custom-scrollbar">
+<button onClick={() => { navigate('dashboard'); setIsMobileMenuOpen(false); }}
+style={navStyle(activeTab() === 'dashboard')} class={navCls(activeTab() === 'dashboard')}>
 <img src="/wynncraft/Items/Etc/Dashboard.png" class="w-5 h-5 object-contain drop-shadow-sm" style={{ "image-rendering": "pixelated" }} /> Dashboard
 </button>
 <For each={NAV_GROUPS}>{group => (
 <div>
-<h3 class="px-3 mb-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider">{group.title}</h3>
-<div class="space-y-1">
+<h3 class="px-3 mb-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">{group.title}</h3>
+<div class="space-y-0.5">
 <For each={group.items}>{item => (
-<button onClick={() => { navigate(item.id); setIsMobileMenuOpen(false); }} style={activeTab() === item.id ? { "background-color": currentPlayer().theme.primaryColor, "color": "white" } : {}} class={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all ${activeTab() === item.id ? 'shadow-lg' : 'text-slate-400 hover:bg-[#1e293b]'}`}>
+<button onClick={() => { navigate(item.id); setIsMobileMenuOpen(false); }}
+style={navStyle(activeTab() === item.id)} class={navCls(activeTab() === item.id)}>
 <img src={item.icon as string} class="w-[18px] h-[18px] object-contain drop-shadow-sm" style={{ "image-rendering": "pixelated" }} /> {item.label}
 </button>
 )}</For>
@@ -1064,9 +1138,11 @@ Your player profiles, builds and mounts are <strong>not touched</strong>.
 </div>
 )}</For>
 </nav>
-<div class="relative p-4 border-t border-[#1e293b]/50 shrink-0">
+<div class={`relative p-3 shrink-0 border-t ${flat() ? 'border-[#2a2e38]' : 'border-[#1e293b]/50'}`}>
 <Show when={isProfileMenuOpen()}>
-<div class="absolute bottom-[calc(100%+8px)] left-4 right-4 bg-[#1e293b] border border-slate-600 rounded-xl shadow-2xl p-2 flex flex-col gap-1 z-50 animate-fade-in">
+<div class={`absolute bottom-[calc(100%+8px)] left-3 right-3 border rounded-xl shadow-2xl p-2 flex flex-col gap-1 z-50 animate-fade-in ${
+flat() ? 'bg-[#1d2027] border-[#3a3e48]' : 'bg-[#1e293b] border-slate-600'
+}`}>
 <div class="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Switch Profile</div>
 <For each={players()}>{p => (
 <button onClick={() => handleSwitchPlayer(p.id)} class={`flex items-center gap-2 px-2 py-2 rounded-lg text-sm font-bold transition-colors ${p.id === activePlayerId() ? 'bg-slate-700 text-white shadow-inner' : 'text-slate-300 hover:bg-slate-700/50'}`}>
@@ -1082,7 +1158,11 @@ Your player profiles, builds and mounts are <strong>not touched</strong>.
 </button>
 </div>
 </Show>
-<button onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen())} class={`w-full flex items-center justify-between px-3 py-2 rounded-xl transition-all duration-200 text-left border ${isProfileMenuOpen() ? 'bg-[#1e293b] border-slate-600 shadow-lg' : 'bg-[#0f172a]/50 border-transparent hover:bg-[#1e293b] hover:border-slate-700'}`}>
+<button onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen())} class={`w-full flex items-center justify-between px-3 py-2 rounded-xl transition-all duration-200 text-left border ${
+isProfileMenuOpen()
+? (flat() ? 'bg-[#22252d] border-[#3a3e48]' : 'bg-[#1e293b] border-slate-600 shadow-lg')
+: (flat() ? 'bg-[#1a1d23] border-transparent hover:bg-[#22252d] hover:border-[#3a3e48]' : 'bg-[#0f172a]/50 border-transparent hover:bg-[#1e293b] hover:border-slate-700')
+}`}>
 <div class="flex items-center gap-3 overflow-hidden">
 <div class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400 shrink-0 shadow-inner overflow-hidden"><Show when={currentPlayer().profilePic} fallback={<User size={18} />}><img src={currentPlayer().profilePic} class="w-full h-full object-cover" /></Show></div>
 <div class="flex flex-col overflow-hidden">
@@ -1095,14 +1175,14 @@ Your player profiles, builds and mounts are <strong>not touched</strong>.
 </div>
 </aside>
 </Show>
-
 <main class="flex-1 flex flex-col min-w-0 relative z-10">
 <Show when={!splitMode()}>
-<header class="md:hidden h-16 flex items-center px-4 border-b border-[#1e293b]/50 bg-[#0f172a]/70 backdrop-blur-md sticky top-0 z-30 shrink-0">
+<header class={`md:hidden h-14 flex items-center px-4 sticky top-0 z-30 shrink-0 border-b ${
+flat() ? 'border-[#2a2e38] bg-[#15171c]' : 'border-[#1e293b]/50 bg-[#0f172a]/70 backdrop-blur-md'
+}`}>
 <button onClick={() => setIsMobileMenuOpen(true)} class="p-2 rounded-md bg-[#1e293b] text-slate-300 border border-slate-700 hover:text-white transition-colors"><Menu size={18} /></button>
 </header>
 </Show>
-
 {/* DUAL VIEW */}
 <Show when={splitMode()} fallback={
 <div class="flex-1 overflow-y-auto p-4 md:p-8 md:pt-12 custom-scrollbar">
@@ -1123,12 +1203,12 @@ Your player profiles, builds and mounts are <strong>not touched</strong>.
 <div class="flex-1 min-h-0 flex flex-col px-2 md:px-3 pb-2 md:pb-3 pt-12 kit-up">
 <div class="absolute top-2.5 left-3 md:left-5 z-[110] flex items-center gap-2">
 <span class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[9px] font-black uppercase tracking-[0.18em]"
-style={{ color: accent(), 'border-color': `${accent()}55`, background: 'rgba(15,23,42,.85)' }}>
+style={{ color: accent(), 'border-color': `${accent()}55`, background: flat() ? '#1d2027' : 'rgba(15,23,42,.85)' }}>
 <span class="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: accent() }} />
 Dual View
 </span>
 <span class="hidden lg:block text-[10px] text-slate-500 font-semibold">drag the dotted bar · double-click it to reset</span>
-<div class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-[#334155] bg-[#0f172a]/85 backdrop-blur-md">
+<div class={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-[#334155] ${flat() ? 'bg-[#1d2027]' : 'bg-[#0f172a]/85 backdrop-blur-md'}`}>
 <User size={12} class="text-slate-500 shrink-0" />
 <select value={activePlayerId()} onChange={e => handleSwitchPlayer(e.currentTarget.value)}
 class="bg-[#0f172a] text-slate-200 text-[11px] font-bold outline-none cursor-pointer max-w-[110px] sm:max-w-[160px]"
@@ -1137,7 +1217,6 @@ title="Switch profile (the sidebar is hidden in dual view)">
 </select>
 </div>
 </div>
-
 <Show when={needsRestart()}>
 <div class="shrink-0 mb-2 bg-cyan-500/10 border border-cyan-500/40 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
 <span class="text-[12px] text-cyan-200 font-semibold flex items-center gap-2"><Power size={14} /> Backup restored - restart to load the restored engine.</span>
@@ -1147,7 +1226,6 @@ title="Switch profile (the sidebar is hidden in dual view)">
 </div>
 </div>
 </Show>
-
 <div ref={splitRef}
 class={`flex-1 min-h-0 flex ${stacked() ? 'flex-col' : 'flex-row'} ${dragging() ? 'select-none' : ''}`}>
 {/* PANE A */}
@@ -1160,7 +1238,6 @@ style={{ flex: `0 0 ${splitRatio() * 100}%` }}>
 </div>
 </div>
 </div>
-
 {/* DIVIDER - dark grip bar with three dots */}
 <div
 role="separator"
@@ -1200,7 +1277,6 @@ style={{ background: accent(), color: accentText() }}>
 </div>
 </Show>
 </div>
-
 {/* PANE B */}
 <div class="flex flex-col min-w-0 min-h-0 flex-1 rounded-xl border border-[#1e293b] overflow-hidden bg-[#020617]/55">
 <PaneHeader pane="b" tab={paneB} dot="#22d3ee" />

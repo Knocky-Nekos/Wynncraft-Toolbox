@@ -18,8 +18,10 @@ currentHash, importBuildLink, importUpdatedLink, convertGearOnly, forceFreshFram
 sliders, setSlider, subscribeEngine, treeInfo, boosts, toggleBoost, emptyInput, versionCheckReady,
 type EngineInput, type OutdatedInfo, type ImportedBuild
 } from '../engine/wbEngine';
+
 export const [playerLevel, setPlayerLevel] = createSignal(121);
 export const [powders, setPowders] = createSignal<Record<string, string[]>>({ helmet: [], chestplate: [], leggings: [], boots: [], weapon: [] });
+
 const EQ = ['helmet', 'chestplate', 'leggings', 'boots', 'ring1', 'ring2', 'bracelet', 'necklace', 'weapon'];
 const POW = ['helmet', 'chestplate', 'leggings', 'boots', 'weapon'];
 const OUR_TOMES = ['weaponTome1', 'weaponTome2', 'armorTome1', 'armorTome2', 'armorTome3', 'armorTome4', 'marathonTome1', 'marathonTome2', 'mysticismTome1', 'mysticismTome2', 'expertiseTome1', 'expertiseTome2', 'guildTome', 'lootrunTome'];
@@ -93,6 +95,7 @@ const b: Record<string, any> = {};
 return b;
 };
 const EMPTY_ASPECTS = (): [string, number][] => [['', 0], ['', 0], ['', 0], ['', 0], ['', 0]];
+
 let desiredTreeIds: number[] = [];
 const [pendingTree, setPendingTree] = createSignal<number[] | null>(null);
 const [activeTab, setActiveTab] = createSignal<'tomes' | 'tree' | 'aspects'>('tree');
@@ -125,6 +128,7 @@ setExtraSp(ZERO_SP());
 const say = (m: string) => { setFlash(m); setTimeout(() => setFlash(''), 3800); };
 const cleanHash = (h: any) => String(h || '').replace(/^CR-/, '').trim();
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 // Engine-exact name for any stored item (crafted -> CR-hash).
 const engineNameOfItem = (it: any): string | null => {
 if (!it) return null;
@@ -136,6 +140,7 @@ const resolved = resolveEngineItemName(raw);
 if (resolved) return resolved;
 return engineDbReady() ? null : raw;
 };
+
 // ---------------------------------------------------------------------------
 // CHANGE HISTORY - Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y + mouse back / forward.
 // Hoisted so it survives tab switches, exactly like the build itself.
@@ -271,8 +276,10 @@ const IconRedo = (p: { size?: number }) => (
 <path d="m15 14 5-5-5-5" /><path d="M20 9H9a5 5 0 0 0 0 10h6" />
 </svg>
 );
+
 let importRunner: (h: string) => void = () => {};
 const doImportHash = (h: string) => importRunner(h);
+
 function hashFromCraftEntry(entry: any): string {
 if (!entry) return '';
 const direct = cleanHash(entry.build?.wbCraftHash || entry.wbCraftHash);
@@ -293,6 +300,7 @@ const url = encodeCraftUrl(names.slice(0, 6), (globalState as any).wb_ingreds, (
 return cleanHash(url.includes('#') ? url.split('#')[1] : url);
 } catch { return ''; }
 }
+
 const craftedFromEngine = async (hash: string, slot: string, weaponType: string): Promise<any | null> => {
 const isWeapon = slot === 'weapon';
 const res = await computeCraft({ hash, recipeType: '', isWeapon, isConsumable: false });
@@ -329,6 +337,7 @@ for (const e of ['earth', 'thunder', 'water', 'fire', 'air']) item.base[`base${c
 if (res.durability) item.itemOnlyIDs = { durabilityModifier: Math.floor(res.durability) * 1000 };
 return item;
 };
+
 export const loadBuildIntoBuilder = (saved: any) => {
 const build = { ...EMPTY_BUILD(), ...(saved.build || {}) };
 for (const s of EQ) {
@@ -375,6 +384,7 @@ weaponClass: String(build.weapon?.subType || '').toLowerCase()
 });
 commit(`Loaded ${saved.name || 'build'}`);
 };
+
 const Styles = () => (
 <style>{`
 .font-wynncraft{font-family:'WynncraftFont',sans-serif;letter-spacing:.5px}
@@ -417,8 +427,16 @@ select.wb-input option{background:#111;color:#fff}
 .hist-btn{display:flex;align-items:center;gap:4px;padding:6px 8px;border-radius:3px;border:1px solid #3a3a3a;background:#111;color:#cbd5e1;transition:.12s;cursor:pointer}
 .hist-btn:hover:not(:disabled){background:#222;border-color:#666;color:#fff}
 .hist-btn:disabled{opacity:.32;cursor:not-allowed}
+/* ---- FLAT: sharp corners everywhere, gradient reserved for the top bar ---- */
+.wb-flat .wb-panel,.wb-flat .wb-btn,.wb-flat .wb-input,.wb-flat .wb-equip-slot,
+.wb-flat .sp-box,.wb-flat .sp-step,.wb-flat .ability-boost,.wb-flat .spell-row,
+.wb-flat .hist-btn,.wb-flat .wb-toolbar,
+.wb-flat .rounded,.wb-flat .rounded-sm,.wb-flat .rounded-md,.wb-flat .rounded-lg,
+.wb-flat .rounded-xl,.wb-flat .rounded-2xl{border-radius:0}
+.wb-flat .recalc::after{border-radius:0}
 `}</style>
 );
+
 const slotImg = (slot: string, item: any) => {
 const sub = String(item?.subType || '').toLowerCase();
 const type = String(item?.type || '').toLowerCase();
@@ -454,7 +472,10 @@ const rarityColor = (r: string) => ({ unique: '#ffff55', rare: '#ff55ff', legend
 const powColor = (p: string) => ({ e: '#55ff55', t: '#ffff55', w: '#55ffff', f: '#ff5555', a: '#ffffff' } as any)[p.charAt(0).toLowerCase()] || '#111';
 const fmtSpd = (s: string) => String(s || '').split('_').map(w => w.charAt(0) + w.slice(1).toLowerCase()).join(' ');
 const nfmt = (n: number) => (Number(n) || 0).toLocaleString();
+
 export default function Builder(props: { primaryColor: string; currentPlayer: any; saveProfile: (u: any) => Promise<void> }) {
+// Flat is the DEFAULT interface style; glass keeps the original look.
+const flat = () => (props.currentPlayer?.theme?.style || 'flat') === 'flat';
 const [activeSlot, setActiveSlot] = createSignal<string | null>(null);
 const [modalSearch, setModalSearch] = createSignal('');
 const [powderSlot, setPowderSlot] = createSignal<string | null>(null);
@@ -479,6 +500,7 @@ const activeSpecials = createMemo(() => specialsFromPowders(powders()));
 const craftEntries = createMemo(() =>
 (props.currentPlayer?.builds || []).filter((b: any) => b.mainCategory === 'Crafted Items' && b.build)
 );
+
 // ---- SMART RESPONSIVE LAYOUT (container-based, not window-based) ----
 let rootRef!: HTMLDivElement;
 const [rootW, setRootW] = createSignal(1440);
@@ -561,6 +583,7 @@ finalSp: manual ? SP_KEYS.map((_k, i) => Math.round((spBaseline()[i] || 0) + ext
 weaponClass: weaponSub()
 };
 };
+
 onMount(() => {
 initEngine();
 loadEngineItems();
@@ -609,6 +632,7 @@ window.removeEventListener('mouseup', blockNav, true);
 window.removeEventListener('auxclick', blockNav, true);
 });
 });
+
 createEffect(() => {
 const p = pendingTree();
 if (p === null || engineStatus() !== 'ready') return;
@@ -1112,6 +1136,7 @@ const list: string[] = (props.currentPlayer?.builds || [])
 .filter((b: any) => b.mainCategory === 'Builds' && b.folder).map((b: any) => String(b.folder));
 return Array.from(new Set<string>(list)).sort();
 });
+
 const Slot = (p: { type: string; placeholder: string }) => {
 const item = () => globalState.activeBuild[p.type];
 const list = () => powders()[p.type] || [];
@@ -1228,9 +1253,10 @@ if (h === 'error') return { text: 'Engine stalled', color: '#fb7185', icon: 'war
 if (h === 'busy') return { text: 'Calculating…', color: '#55ff55', icon: 'spin' as const };
 return { text: `Wynnbuilder ${engineVersion()}`, color: '#34d399', icon: 'ok' as const };
 };
+
 return (
 <div ref={rootRef}
-class="h-full w-full animate-fade-in p-4 md:p-6 overflow-y-auto wynn-scrollbar relative text-[#dcdcdc]"
+class={`h-full w-full animate-fade-in p-4 md:p-6 overflow-y-auto wynn-scrollbar relative text-[#dcdcdc]${flat() ? ' wb-flat' : ''}`}
 onPointerEnter={claimHistoryScope}
 onPointerDown={claimHistoryScope}
 onFocusIn={claimHistoryScope}>
@@ -1370,7 +1396,15 @@ onClick={() => { const t = importText(); setImportOpen(false); setImportText('')
 </div>
 </div>
 </Show>
-<div class="flex justify-between items-center bg-[#1a1c1d] border border-[#2e3033] p-2 rounded-lg shadow-md flex-wrap gap-2">
+
+{/* TOP BAR - the one place the flat theme adds a mild accent gradient */}
+<div class={`wb-toolbar flex justify-between items-center border p-2 flex-wrap gap-2 ${flat() ? '' : 'bg-[#1a1c1d] border-[#2e3033] rounded-lg shadow-md'}`}
+style={flat() ? {
+background: `linear-gradient(100deg, ${props.primaryColor}1f, rgba(26,28,29,.96) 42%, rgba(34,211,238,.10))`,
+'border-color': `${props.primaryColor}44`,
+'border-left': `3px solid ${props.primaryColor}`,
+'box-shadow': `0 10px 26px -18px rgba(0,0,0,.9), 0 0 14px ${props.primaryColor}1a`
+} : {}}>
 <div class="flex gap-2 flex-wrap items-center">
 <button class={btn} onClick={openSaveModal}><Save size={15} /> {loadedBuildId() ? 'Save / Update' : 'Save to Profile'}</button>
 <button class={btn} onClick={copyUrl}><Download size={14} /> Export URL</button>
@@ -1564,6 +1598,7 @@ Nothing is stripped until you press it - this banner stays put until you do.
 </Show>
 </div>
 </Show>
+
 <div class="max-w-[1440px] mx-auto grid grid-cols-12 gap-5 items-start">
 <div class="flex flex-col gap-4 min-w-0" style={{ 'grid-column': `span ${leftSpan()}` }}>
 <div class="grid grid-cols-2 gap-3">

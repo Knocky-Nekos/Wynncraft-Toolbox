@@ -5,7 +5,6 @@ Shield, ChevronRight, X, ZoomIn
 } from 'lucide-solid';
 
 //  PICTURES
-
 interface PicCfg {
 size: number;                 // box size in pixels
 zoom: number;                 // 1 = normal, 1.3 = 30% bigger, 0.7 = smaller
@@ -17,12 +16,9 @@ const PICTURE_SETTINGS: Record<string, Partial<PicCfg>> = {
 '/About/Nyaneko.png': { size: 90, zoom: 1, x: 0, y: 0, fit: 'cover' },
 '/About/Diamond.png': { size: 90, zoom: 1, x: 0, y: 0, fit: 'cover' },
 '/About/KoNe.png':    { size: 90, zoom: 1, x: 0, y: 0, fit: 'cover' },
-
 };
-
 const APP_NAME = 'Wynncraft Toolbox';
 const APP_TAGLINE = 'Build maker, crafting calculator and field guide for Wynncraft - fully offline once loaded.';
-
 const CREATOR = {
 name: 'NyanekoNNK',
 role: 'Just a random egg',
@@ -30,7 +26,6 @@ bio: 'Yo i made this shit XD... its pretty trash and probably full of bugs but s
 color: '#ff399f',
 img: '/About/Nyaneko.png'
 };
-
 interface Person {
 name: string;
 role: string;
@@ -38,20 +33,27 @@ detail: string;
 color: string;
 img?: string;
 }
-
 const TEAM: Person[] = [
 { name: 'NyanekoNNK', role: 'Design & Development', detail: 'The app itself and the design.', color: '#ff399f', img: '/About/Nyaneko.png' },
 { name: 'Diamond Coder', role: 'Testing / Helper / Minimal programming', detail: 'A lot of testing and ideas for the app. Did some hotfixes and makes the Linux build', color: '#d028ff', img: '/About/Diamond.png' },
 { name: 'Knocky Nekos [KoNe]', role: 'Guild', detail: 'The whole guild for emotional support <3 JOIN KONE!', color: '#51ff0c', img: '/About/KoNe.png' }
 ];
-
 const THANKS: string[] = [
 'The Wynnbuilder team - the calculator engine behind every number in this app.',
 'The wynncraft.wiki.gg contributors - the reference behind the raid, lootrun, mount and powder guides.',
 'The guild "Knocky Nekos [KoNe]" for existing x3'
 ];
-
 const CHANGELOG: { version: string; date: string; title: string; items: string[] }[] = [
+{
+version: '1.1.1', date: '2026-12-23', title: 'Map / War Planner / UI Remake',
+items: [
+"Made everything Flat instead of the ugly LiquidAss we had before. But you can change back.",
+"Fixed some minor crafted item problems with item cards",
+"Date now shows as Day/Month/Year",
+"New Map tab where you can see the..... map... OH MA GAH :O",
+"New War Planner where you can calculate territory defenses... no clue if it works at all or not xd"
+]
+},
 {
 version: '1.1.0', date: '2026-12-21', title: 'Major catalog/Builder Fixes, Skin Maker',
 items: [
@@ -98,26 +100,26 @@ items: [
 ]
 }
 ];
-
 const initials = (name: string) =>
 name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
-
 const fmtBytes = (n: number): string => {
 if (!isFinite(n) || n <= 0) return '0 B';
 if (n < 1024) return `${n} B`;
 if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
 return `${(n / 1048576).toFixed(1)} MB`;
 };
-
+// Static changelog dates are stored YYYY-MM-DD - show them day-first.
+const dmy = (s: string) => {
+const [y, m, d] = String(s || '').split('-');
+return y && m && d ? `${d}/${m}/${y}` : s;
+};
 // Full-size picture viewer state (opened by clicking any avatar).
 const [pictureViewer, setPictureViewer] = createSignal<{ src: string; name: string; color: string } | null>(null);
-
 const resolveCfg = (src: string | undefined, big?: boolean): PicCfg => {
 const base: PicCfg = { size: big ? 72 : 56, zoom: 1, x: 0, y: 0, fit: 'cover' };
 const override = src ? PICTURE_SETTINGS[src] : undefined;
 return { ...base, ...(override || {}) };
 };
-
 // Avatar with the entry's colour glow. Shows the picture when it loads,
 // falls back to initials if the file is missing. Click to view full size.
 const Avatar = (p: { src?: string; name: string; color: string; big?: boolean }) => {
@@ -163,9 +165,8 @@ onError={() => setFailed(true)}
 </button>
 );
 };
-
 // Full-size picture viewer - shows the ORIGINAL file and its real dimensions.
-const PictureViewer = () => {
+const PictureViewer = (p: { flat: () => boolean }) => {
 const [nat, setNat] = createSignal<{ w: number; h: number } | null>(null);
 createEffect(() => {
 pictureViewer()?.src;
@@ -174,7 +175,7 @@ setNat(null);
 return (
 <Show when={pictureViewer()}>
 {v => (
-<div class="fixed inset-0 z-[300] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+<div class={`fixed inset-0 z-[300] flex items-center justify-center ${p.flat() ? 'bg-black/70' : 'bg-black/75 backdrop-blur-sm'} p-4`}
 onClick={() => setPictureViewer(null)}>
 <div class="relative bg-[#0b1120] border rounded-2xl shadow-2xl overflow-hidden w-full max-w-[640px] about-up"
 style={{ 'border-color': `${v().color}55` }}
@@ -182,7 +183,7 @@ onClick={e => e.stopPropagation()}>
 <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-[#1e293b]"
 style={{ background: `${v().color}0d` }}>
 <div class="flex items-center gap-2.5 min-w-0">
-<span class="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: v().color, 'box-shadow': `0 0 8px ${v().color}` }} />
+<span class="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: v().color, 'box-shadow': p.flat() ? 'none' : `0 0 8px ${v().color}` }} />
 <span class="text-[13px] font-black text-white truncate">{v().name}</span>
 </div>
 <button onClick={() => setPictureViewer(null)}
@@ -213,7 +214,6 @@ Original: {nat()!.w} × {nat()!.h} px
 </Show>
 );
 };
-
 const Styles = () => (
 <style>{`
 .about-scroll::-webkit-scrollbar{width:8px;height:8px}
@@ -227,9 +227,13 @@ const Styles = () => (
 .about-card{transition:transform .18s cubic-bezier(.2,.8,.3,1),border-color .18s,box-shadow .18s}
 .about-card:hover{transform:translateY(-3px)}
 .about-grain{background-image:radial-gradient(rgba(148,163,184,.16) 1px,transparent 1px);background-size:18px 18px}
+/* ---- FLAT: same colours, sharp corners. Scoped to .about-flat ---- */
+.about-flat [class*="rounded"]{border-radius:0}
+.about-flat .about-card:hover{transform:none}
+.about-flat .about-scroll::-webkit-scrollbar-track{border-radius:0}
+.about-flat .about-scroll::-webkit-scrollbar-thumb{border-radius:0}
 `}</style>
 );
-
 const Panel = (p: { title: string; icon: any; accent: string; note?: string; children: any; delay?: number; right?: any }) => (
 <div class="relative rounded-2xl border overflow-hidden shadow-[0_20px_60px_-30px_rgba(0,0,0,.95)] about-up flex flex-col"
 style={{ 'border-color': `${p.accent}30`, background: 'linear-gradient(168deg, rgba(15,23,42,.92), rgba(6,10,22,.96))', 'animation-delay': `${p.delay || 0}ms` }}>
@@ -248,7 +252,6 @@ style={{ 'border-color': `${p.accent}22`, background: `${p.accent}0d` }}>
 <div class="p-4 flex-1 flex flex-col gap-3">{p.children}</div>
 </div>
 );
-
 const PersonCard = (p: { person: Person; delay: number }) => {
 const c = () => p.person.color;
 return (
@@ -267,20 +270,19 @@ background: `linear-gradient(150deg, ${c()}10, rgba(6,10,22,.94) 70%)`,
 </div>
 );
 };
-
 export default function About(props: {
 primaryColor: string;
+currentPlayer?: any;
 appVersion: string;
 dbStatus?: any;
 scope?: any;
 }) {
 const P = () => props.primaryColor || '#4f46e5';
+const flat = () => (props.currentPlayer?.theme?.style || 'flat') === 'flat';
 const [copied, setCopied] = createSignal(false);
-
 const dataVersion = () => props.dbStatus?.dataVersion || props.scope?.dataVersion || '-';
 const engineCommit = () => props.dbStatus?.engine?.commit ? String(props.dbStatus.engine.commit).slice(0, 10) : '-';
 const lastUpdated = () => props.dbStatus?.lastUpdated ? new Date(props.dbStatus.lastUpdated).toLocaleString() : 'Never';
-
 const copyBuildInfo = () => {
 const lines = [
 `${APP_NAME} v${props.appVersion}`,
@@ -294,7 +296,6 @@ navigator.clipboard.writeText(lines.join('\n'));
 setCopied(true);
 setTimeout(() => setCopied(false), 2200);
 };
-
 // Esc closes the full-size picture viewer.
 onMount(() => {
 const onKey = (e: KeyboardEvent) => {
@@ -303,19 +304,16 @@ if (e.key === 'Escape') setPictureViewer(null);
 window.addEventListener('keydown', onKey);
 onCleanup(() => window.removeEventListener('keydown', onKey));
 });
-
 const infoRow = (label: string, value: any, color = '#e2e8f0') => (
 <div class="flex justify-between items-baseline gap-3 text-[12px] border-b border-[#131f36] last:border-0 pb-1.5 last:pb-0">
 <span class="text-slate-500 font-semibold">{label}</span>
 <span class="font-mono font-bold text-right truncate" style={{ color }} title={String(value)}>{value}</span>
 </div>
 );
-
 return (
-<div class="w-full flex flex-col gap-5 pb-14 font-sans">
+<div class={`w-full flex flex-col gap-5 pb-14 font-sans ${flat() ? 'about-flat' : ''}`}>
 <Styles />
-<PictureViewer />
-
+<PictureViewer flat={flat} />
 {/* ================= HERO ================= */}
 <div class="relative overflow-hidden rounded-3xl border p-6 md:p-8 shadow-2xl about-up"
 style={{
@@ -324,9 +322,9 @@ background: `linear-gradient(125deg, ${P()}30 0%, rgba(9,14,28,.96) 44%, rgba(34
 }}>
 <div class="pointer-events-none absolute inset-0 overflow-hidden">
 <div class="absolute -top-36 -left-24 w-[440px] h-[440px] rounded-full blur-3xl about-aurora"
-style={{ background: `radial-gradient(circle, ${P()}55, transparent 66%)` }} />
+style={{ background: `radial-gradient(circle, ${P()}${flat() ? '3d' : '55'}, transparent 66%)` }} />
 <div class="absolute -bottom-44 right-4 w-[400px] h-[400px] rounded-full blur-3xl about-aurora"
-style={{ background: 'radial-gradient(circle, rgba(34,211,238,.28), transparent 66%)', 'animation-delay': '2.4s' }} />
+style={{ background: `radial-gradient(circle, rgba(34,211,238,${flat() ? '.20' : '.28'}), transparent 66%)`, 'animation-delay': '2.4s' }} />
 </div>
 <div class="absolute inset-0 about-grain opacity-30 pointer-events-none" />
 <div class="absolute inset-x-0 top-0 h-px" style={{ background: `linear-gradient(90deg,transparent,${P()},#22d3ee,#55ff55,transparent)` }} />
@@ -363,7 +361,6 @@ style={{ background: `linear-gradient(100deg, ${P()}, #22d3ee)` }}>
 </div>
 </div>
 </div>
-
 {/* ================= CREATOR ================= */}
 <div class="relative rounded-2xl border overflow-hidden p-5 about-up about-card"
 style={{ 'border-color': `${CREATOR.color}44`, background: `linear-gradient(140deg, ${CREATOR.color}1a, rgba(6,10,22,.95) 65%)`, 'animation-delay': '100ms' }}>
@@ -380,7 +377,6 @@ Made by
 </div>
 </div>
 </div>
-
 {/* ================= TEAM ================= */}
 <Panel title="Helpers" icon={<Users size={15} />} accent={P()} delay={140}
 note="Everyone and everything that helped build it <3">
@@ -388,7 +384,6 @@ note="Everyone and everything that helped build it <3">
 <For each={TEAM}>{(person, i) => <PersonCard person={person} delay={160 + i() * 50} />}</For>
 </div>
 </Panel>
-
 {/* ================= THANKS + BUILD INFO ================= */}
 <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
 <div class="xl:col-span-7">
@@ -415,7 +410,6 @@ note="Your installed versions right now">
 </Panel>
 </div>
 </div>
-
 {/* ================= CHANGELOG ================= */}
 <Panel title="Changelog" icon={<History size={15} />} accent="#a855f7" delay={300}
 note="What changed in each version">
@@ -425,11 +419,11 @@ note="What changed in each version">
 <For each={CHANGELOG}>{entry => (
 <div class="relative">
 <span class="absolute -left-[17px] top-1.5 w-2.5 h-2.5 rounded-full border-2 border-[#0b1120] bg-[#a855f7]"
-style={{ 'box-shadow': '0 0 8px rgba(168,85,247,.6)' }} />
+style={{ 'box-shadow': flat() ? 'none' : '0 0 8px rgba(168,85,247,.6)' }} />
 <div class="flex items-center gap-2 flex-wrap">
 <span class="text-[13px] font-black text-white">v{entry.version}</span>
 <span class="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded border border-purple-500/40 bg-purple-500/10 text-purple-300">{entry.title}</span>
-<span class="text-[10px] font-mono text-slate-500">{entry.date}</span>
+<span class="text-[10px] font-mono text-slate-500">{dmy(entry.date)}</span>
 </div>
 <ul class="mt-1.5 flex flex-col gap-1">
 <For each={entry.items}>{item => (
@@ -444,7 +438,6 @@ style={{ 'box-shadow': '0 0 8px rgba(168,85,247,.6)' }} />
 </div>
 </div>
 </Panel>
-
 {/* ================= DISCLAIMER ================= */}
 <div class="rounded-2xl border border-[#1e293b] bg-[#0b1120]/80 p-4 flex items-start gap-3 about-up" style={{ 'animation-delay': '340ms' }}>
 <Shield size={16} class="text-slate-500 shrink-0 mt-0.5" />
@@ -454,7 +447,6 @@ Wynncraft team or Mojang. All game names, item data and pixel assets belong to t
 Calculation results are provided by the open-source Wynnbuilder engine and are estimates - the game itself always has the final word.
 </p>
 </div>
-
 <div class="flex items-center justify-center gap-2 pt-1 text-[9px] font-black uppercase tracking-[0.28em] text-slate-700">
 <Heart size={11} /> {APP_NAME} v{props.appVersion} · thank you for using it
 </div>

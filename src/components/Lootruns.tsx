@@ -5,7 +5,6 @@ AlertTriangle, Info, Crown, Target, Zap, ShieldAlert, Flame, Route, ScrollText, 
 } from 'lucide-solid';
 import { KitStyles, Hero, Panel, Chip, TabPill, Bullet, Countdown, ResetTimer } from './Kit';
 import { RESETS } from '../engine/resetTimers';
-
 type ChallengeKind = 'Spelunk' | 'Slay Mobs' | 'Slay Target' | 'Destroy' | 'Defend';
 interface Challenge { name: string; note?: string }
 interface Camp {
@@ -17,7 +16,6 @@ blurb: string; mechanic?: string; scalingNote?: string;
 challenges: Record<ChallengeKind, Challenge[]>;
 incomplete?: boolean;
 }
-
 const KIND_HUE: Record<ChallengeKind, string> = {
 'Spelunk': '#38bdf8', 'Slay Mobs': '#f59e0b', 'Slay Target': '#fb7185', 'Destroy': '#a855f7', 'Defend': '#34d399',
 };
@@ -32,7 +30,6 @@ const KIND_RULE: Record<ChallengeKind, string> = {
 'Destroy': 'Burn down a static objective with a fixed HP pool. It has no AI.',
 'Defend': 'Keep the objective alive until its timer hits 0. Only some mobs target it.',
 };
-
 const CAMPS: Camp[] = [
 {
 id: 'canyon-s', name: 'Canyon of the Lost Excursion (South)', region: 'Southern Canyon of the Lost',
@@ -317,7 +314,6 @@ challenges: {
 },
 },
 ];
-
 const RANKS = [
 { r: 1, t: 'Rookie I', xp: 0, total: 0, perk: 'Base kit - Blue, Purple and Yellow Beacons' },
 { r: 2, t: 'Rookie II', xp: 100, total: 100, perk: '+ Aqua Beacon' },
@@ -336,7 +332,6 @@ const RANKS = [
 { r: 15, t: 'Master', xp: 1000, total: 4610, perk: '+ Crimson Beacon (Trials)' },
 { r: 16, t: 'Grandmaster', xp: 4000, total: 8610, perk: 'Prestige rank - no further perks' },
 ];
-
 const BEACONS = [
 { n: 'Blue', c: '#5555ff', rank: 'Rookie I', max: '30', e: 'Choose a Boon at 100 / 200 / 300 / 400% Potency', note: 'One of the three common beacons; rarer deep into a long run.' },
 { n: 'Purple', c: '#aa00aa', rank: 'Rookie I', max: '-', e: '+2 / 4 / 6 / 8 Curses AND +2 / 4 / 6 / 8 End Reward Pulls', note: 'The core risk-for-reward engine of every run.' },
@@ -353,7 +348,6 @@ const BEACONS = [
 { n: 'Rainbow', c: '#ff8ae2', rank: 'Master', max: '-', e: 'Guaranteed Vibrant Beacons for the next 15 / 20 / 25 / 30 challenges', note: 'Not before challenge 10; gets less rare the longer you go without one.' },
 { n: 'Crimson', c: '#b80000', rank: 'Master', max: '2', e: 'Choose a Trial out of 2 / 3 / 4 / 4', note: 'Skipping ~5–7 times removes it from the pool.' },
 ];
-
 const BOONS = [
 { n: 'Persnickety', t: 'Dynamic', d: 'Once you have been offered a Blue or Purple Beacon more than 20 times, gain the effect.', max: '-' },
 { n: 'Picky Looter', t: 'Dynamic', d: 'Gain the effect every time you are offered a Yellow Beacon.', max: 'x15' },
@@ -373,7 +367,6 @@ const BOONS = [
 { n: 'Mob Slaughter', t: 'Static', d: 'Immediately gain the effect for every 10 mobs killed this run.', max: 'x15' },
 { n: 'Retrograde Champion', t: 'Static', d: 'Immediately gain the effect for every challenge completed this run.', max: 'x10' },
 ];
-
 const MISSIONS = [
 { n: 'Cleansing Greed', d: 'Opening a Flying Chest removes one Curse.' },
 { n: 'Materialism', d: 'Every challenge additionally spawns 2 Flying Chests.' },
@@ -409,7 +402,6 @@ const MISSIONS = [
 { n: 'Sacrificial Ritual', d: 'After a challenge, consume 1 pull to gain +3 challenges.' },
 { n: 'Complete Chaos', d: 'After a challenge, get an extra random Beacon reward.' },
 ];
-
 const TRIALS = [
 { n: 'Adrenaline Junkie', t: 'Until you gain 30 pulls, lose 100% potency from a random Boon every 15s during interludes.', r: '+2 End Reward Rerolls' },
 { n: 'Dying Light', t: 'Until you reach +800% total Boon Potency, boons drain 5% potency per 5s.', r: 'Rainbow Beacons also grant +1 End Reward Sacrifice' },
@@ -426,7 +418,6 @@ const TRIALS = [
 { n: 'Ultimate Sacrifice', t: 'For 12 challenges your boons are disabled.', r: '+2 End Reward Sacrifices' },
 { n: 'Warmth Devourer', t: 'Until you gain 25 pulls, consume 3 challenges after every challenge.', r: '+1 End Reward Reroll and +1 End Reward Sacrifice' },
 ];
-
 const REWARD_ORDER = [
 { n: 'Shiny Mythic Items', h: '#ffdf71', note: 'Lootrun-exclusive. Enchanted glint + a cosmetic stat counter. ~1 in 100,000 per pull.' },
 { n: 'Normal Mythic Items', h: '#e08ce0', note: '~1 in 25,000 per pull, per specific item.' },
@@ -445,13 +436,11 @@ const REWARD_ORDER = [
 { n: 'Rare Items', h: '#ff55ff' },
 { n: 'Unique Items', h: '#ffff55' },
 ];
-
 const CheckListIcon = () => (
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 <path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
 </svg>
 );
-
 const ResetPill = (p: { label: string; target: () => Date; hue: string }) => (
 <span class="flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-bold shrink-0"
 style={{ color: p.hue, 'border-color': `${p.hue}44`, background: `${p.hue}12` }}>
@@ -460,17 +449,15 @@ style={{ color: p.hue, 'border-color': `${p.hue}44`, background: `${p.hue}12` }}
 <Countdown target={p.target} accent={p.hue} class="text-[11px]" />
 </span>
 );
-
 type GuideTab = 'basics' | 'beacons' | 'boons' | 'missions' | 'trials' | 'rewards' | 'division' | 'strategy';
 const [selectedId, setSelectedId] = createSignal<string>('guide');
 const [tab, setTab] = createSignal<GuideTab>('basics');
-
-export default function Lootruns(props: { primaryColor: string }) {
+export default function Lootruns(props: { primaryColor: string; currentPlayer?: any }) {
 const P = () => props.primaryColor || '#4f46e5';
+const flat = () => (props.currentPlayer?.theme?.style || 'flat') === 'flat';
 const camp = createMemo(() => CAMPS.find(c => c.id === selectedId()) || null);
 const accent = () => camp()?.hue || P();
 let detailRef!: HTMLDivElement;
-
 // The sticky header (hero) is measured live so the tab bar and the camp list
 // always park exactly below it, at any window size or wrapping state.
 let headerRef!: HTMLDivElement;
@@ -482,11 +469,9 @@ const ro = new ResizeObserver(measure);
 if (headerRef) ro.observe(headerRef);
 onCleanup(() => ro.disconnect());
 });
-
 createEffect(on([selectedId, tab], () => {
 requestAnimationFrame(() => detailRef?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 }, { defer: true }));
-
 const TABS: { id: GuideTab; label: string; icon: any }[] = [
 { id: 'basics', label: 'How It Works', icon: <Info size={13} /> },
 { id: 'beacons', label: 'Beacons', icon: <Compass size={13} /> },
@@ -497,20 +482,24 @@ const TABS: { id: GuideTab; label: string; icon: any }[] = [
 { id: 'division', label: 'Division', icon: <Crown size={13} /> },
 { id: 'strategy', label: 'Short vs Long', icon: <Route size={13} /> },
 ];
-
 const kindKeys = (c: Camp): ChallengeKind[] =>
 (['Spelunk', 'Slay Mobs', 'Slay Target', 'Destroy', 'Defend'] as ChallengeKind[]).filter(k => c.challenges[k].length > 0);
 const totalChallenges = (c: Camp) => kindKeys(c).reduce((a, k) => a + c.challenges[k].length, 0);
-
 return (
-<div class="w-full flex flex-col gap-4 font-sans pb-10">
+<div class={`w-full flex flex-col gap-4 font-sans pb-10 ${flat() ? 'loot-flat' : ''}`}>
 <KitStyles />
-
-{/* STICKY HEADER - hero + reset pills stay pinned. Fully opaque so nothing
-    scrolling underneath can show through. */}
+<style>{`
+.loot-flat [class*="rounded"]{border-radius:0}
+.loot-flat .kit-card:hover{transform:none}
+.loot-flat .kit-scroll::-webkit-scrollbar-track{border-radius:0}
+.loot-flat .kit-scroll::-webkit-scrollbar-thumb{border-radius:0}
+`}</style>
+{/* STICKY HEADER - transparent wrapper (no solid block). The Hero itself is
+near-opaque (solid) so scrolling content never bleeds through. */}
 <div ref={headerRef}
-class="sticky top-0 z-30 -mx-2 px-2 pt-2 pb-2 bg-[#020617] shadow-[0_14px_28px_-18px_rgba(0,0,0,0.95)]">
+class="sticky top-0 z-30 -mx-2 px-2 pt-2 pb-2">
 <Hero
+solid
 img="/wynncraft/Items/Etc/MythicBox.png"
 title="Lootruns"
 sub="Procedural cave-and-challenge runs for Mythics, Emeralds and Shiny Mythics. Start with the guide, then pick a camp."
@@ -524,7 +513,6 @@ badges={
 }
 />
 </div>
-
 <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
 {/* STICKY LIST - parks below the measured header, own scrollbar */}
 <div class="xl:col-span-3 xl:sticky self-start w-full" style={{ top: (headerH() + 8) + 'px' }}>
@@ -579,15 +567,15 @@ style={{ color: c.hue, 'border-color': `${c.hue}55`, background: `${c.hue}15` }}
 </div>
 </div>
 </div>
-
 {/* DETAIL */}
 <div ref={detailRef} class="xl:col-span-9 flex flex-col gap-4 min-w-0"
 style={{ 'scroll-margin-top': (headerH() + 8) + 'px' }}>
-{/* STICKY tab / meta bar - pins directly below the hero, fully opaque */}
-<div class="sticky z-20 -mx-1 px-1 py-1 bg-[#020617]" style={{ top: headerH() + 'px' }}>
+{/* STICKY tab / meta bar - transparent wrapper; the bar itself is a
+near-opaque gradient so pills stay readable over scrolling content. */}
+<div class="sticky z-20" style={{ top: headerH() + 'px' }}>
 <Show when={selectedId() === 'guide'} fallback={
 <div class="rounded-xl border px-3 py-2.5 flex flex-wrap items-center gap-2"
-style={{ 'border-color': `${accent()}44`, background: `linear-gradient(120deg, ${accent()}14, rgba(6,10,22,.97))` }}>
+style={{ 'border-color': `${accent()}66`, background: `linear-gradient(120deg, ${accent()}1f, rgba(34,211,238,.10)), #0b1120` }}>
 <span class="text-[13px] font-black text-white mr-1">{camp()?.name}</span>
 <Chip hue={accent()}>Lv. {camp()?.level}+</Chip>
 <Chip hue="#94a3b8"><MapPin size={9} class="inline mr-1" />{camp()?.coords}</Chip>
@@ -597,14 +585,14 @@ style={{ 'border-color': `${accent()}44`, background: `linear-gradient(120deg, $
 <Chip hue="#a855f7">{camp() ? totalChallenges(camp()!) : 0} challenges</Chip>
 </div>
 }>
-<div class="flex flex-wrap gap-1.5">
+<div class="flex flex-wrap gap-1.5 rounded-xl border px-2 py-2"
+style={{ 'border-color': `${P()}55`, background: `linear-gradient(120deg, ${P()}1f, rgba(34,211,238,.10)), #0b1120` }}>
 <For each={TABS}>{t => (
 <TabPill active={tab() === t.id} onClick={() => setTab(t.id)} accent={P()} icon={t.icon}>{t.label}</TabPill>
 )}</For>
 </div>
 </Show>
 </div>
-
 {/* GUIDE */}
 <Show when={selectedId() === 'guide'}>
 <Show when={tab() === 'basics'}>
@@ -842,7 +830,6 @@ style={{ 'border-color': `${accent()}44`, background: `linear-gradient(120deg, $
 </div>
 </Show>
 </Show>
-
 {/* CAMP */}
 <Show when={camp()}>
 <div class="relative overflow-hidden rounded-2xl border p-4 kit-up"

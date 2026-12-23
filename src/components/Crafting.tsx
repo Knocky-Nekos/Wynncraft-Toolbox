@@ -81,7 +81,6 @@ const [flash, setFlash] = createSignal('');
 const [loadReport, setLoadReport] = createSignal<{ recipe: string; filled: number; missing: string[] } | null>(null);
 const [parityNote, setParityNote] = createSignal<string | null>(null);
 const say = (m: string) => { setFlash(m); setTimeout(() => setFlash(''), 3200); };
-
 const titleCase = (s: string) => {
 const v = String(s || '').toLowerCase();
 return v.charAt(0).toUpperCase() + v.slice(1);
@@ -204,12 +203,11 @@ const IconRedo = (p: { size?: number }) => (
 // ---------------------------------------------------------------------------
 let loadLock = false;
 let pendingMissing: (string | null)[] = [];
-
 function recipesOfType(type: string): any[] {
 const t = String(type || '').toLowerCase();
 const arr = Object.values(unwrap(globalState.recipes) || {})
 .filter((r: any) => String(r?.type || '').toLowerCase() === t);
-return arr.sort((a: any, b: any) => (a.level?.minimum || 0) - (b.level?.minimum || 0));
+return arr.sort((a: any, b: any) => (a.level?.minimum || 0) - (b.level?.maximum || 0));
 }
 function levelKey(r: any): string {
 return `${r?.level?.minimum ?? 0}-${r?.level?.maximum ?? 0}`;
@@ -256,7 +254,6 @@ if (el >= 0 && tier >= 0 && tier < 7) return makePowderItems()[el * 7 + tier];
 }
 return hit ? JSON.parse(JSON.stringify(unwrap(hit))) : null;
 }
-
 /** Full restore of a saved craft. Never clears anything it cannot replace. */
 function applyCraftEntry(entry: any): { filled: number; missing: string[]; recipe: string } {
 const meta = entry.craftMeta || null;
@@ -281,7 +278,6 @@ const displayName = String(entry.build?.displayName || entry.build?.name || entr
 const custom = meta?.customName !== undefined
 ? String(meta.customName || '')
 : (/^Crafted /i.test(displayName) ? '' : displayName);
-
 const stored: (any | null)[] = Array.isArray(entry.ingredients) ? entry.ingredients.slice(0, 6) : [];
 const names: (string | null)[] = decoded?.ingredientNames || [];
 const out: (any | null)[] = [];
@@ -301,7 +297,6 @@ if (hit) { out.push(hit); missingSlots.push(null); }
 else { out.push(null); missing.push(nm); missingSlots.push(nm); }
 }
 pendingMissing = missingSlots;
-
 loadLock = true;
 histSuppressUntil = Date.now() + 400;
 batch(() => {
@@ -316,12 +311,10 @@ setLoadedCraftId(entry.id || null);
 setLoadedCraftName(String(entry.name || displayName || 'Crafted Item'));
 });
 setTimeout(() => { loadLock = false; }, 80);
-
 const label = `${type} ${level || '?'}`;
 setLoadReport({ recipe: label, filled: out.filter(Boolean).length, missing });
 return { filled: out.filter(Boolean).length, missing, recipe: label };
 }
-
 /** Called from Saved Builds / Dashboard BEFORE this tab mounts. */
 export const loadCraftIntoCrafting = (entry: any) => {
 if (!entry) return;
@@ -355,6 +348,11 @@ select.wb-input option{background:#111;color:#fff}
 .hist-btn{display:flex;align-items:center;gap:4px;padding:6px 8px;border-radius:3px;border:1px solid #3a3a3a;background:#111;color:#cbd5e1;transition:.12s;cursor:pointer}
 .hist-btn:hover:not(:disabled){background:#222;border-color:#666;color:#fff}
 .hist-btn:disabled{opacity:.32;cursor:not-allowed}
+/* ---- FLAT: same colours, sharp corners. Scoped to .wb-flat ---- */
+.wb-flat .rounded,.wb-flat .rounded-sm,.wb-flat .rounded-md,.wb-flat .rounded-lg,.wb-flat .rounded-xl,.wb-flat .rounded-2xl{border-radius:0}
+.wb-flat .wb-panel,.wb-flat .wb-btn,.wb-flat .wb-input,.wb-flat .wb-equip-slot,.wb-flat .hist-btn{border-radius:0}
+.wb-flat .wynn-scrollbar::-webkit-scrollbar-track{border-radius:0}
+.wb-flat .wynn-scrollbar::-webkit-scrollbar-thumb{border-radius:0}
 `}</style>
 );
 const getRecipeIcon = (type: string) => {
@@ -367,6 +365,7 @@ return '/wynncraft/Items/Frame/square.png';
 };
 
 export default function Crafting(props: { primaryColor: string; currentPlayer: any; saveProfile: (u: any) => Promise<void> }) {
+const flat = () => (props.currentPlayer?.theme?.style || 'flat') === 'flat';
 const [activeSlot, setActiveSlot] = createSignal<number | null>(null);
 const [modalSearch, setModalSearch] = createSignal('');
 const [isSaveModalOpen, setIsSaveModalOpen] = createSignal(false);
@@ -436,7 +435,6 @@ const recipes = availableRecipes();
 if (!recipes.length) return null;
 return recipes.find((x: any) => levelKey(x) === recipeLevel()) || pickRecipe(recipeType(), recipeLevel());
 });
-
 // Auto-correct the level ONLY when the user changes things - never mid-load.
 createEffect(() => {
 if (loadLock) return;
@@ -445,7 +443,6 @@ if (!r) return;
 const expected = levelKey(r);
 if (expected !== recipeLevel()) setRecipeLevel(expected);
 });
-
 // Retry any ingredient names that could not be resolved at load time, as soon
 // as the engine / API tables become available.
 createEffect(() => {
@@ -474,7 +471,6 @@ const rep = untrack(loadReport);
 if (rep) setLoadReport({ ...rep, filled: next.filter(Boolean).length, missing });
 if (changed && !missing.length) showToast('All ingredients resolved - the craft is fully loaded.', 'success');
 });
-
 const retryResolve = () => {
 const cur = ingredients();
 const next = [...cur];
@@ -491,7 +487,6 @@ const rep = loadReport();
 if (rep) setLoadReport({ ...rep, filled: next.filter(Boolean).length, missing: still });
 say(changed ? 'Resolved more ingredients.' : 'Still waiting on the ingredient database.');
 };
-
 const matMult = createMemo(() => {
 const mats = selectedRecipe()?.materials || [];
 const a1 = Number(mats[0]?.amount) || 1;
@@ -535,21 +530,26 @@ return eff;
 });
 const isWeaponType = () => ['spear','dagger','bow','wand','relik'].includes(recipeType().toLowerCase());
 const isConsumableType = () => ['potion','scroll','food'].includes(recipeType().toLowerCase());
+const isAccessoryType = () => ['ring','bracelet','necklace'].includes(recipeType().toLowerCase());
 
 const localCraft = createMemo(() => {
 const recipe = selectedRecipe();
 if (!recipe) return null;
 const isConsumable = isConsumableType();
 const isWeapon = isWeaponType();
+const isAccessory = isAccessoryType();
 const ings = ingredients();
 const effs = effectiveness();
 const multi = matMult();
 const baseName = 'Crafted ' + recipe.type;
+const subType = recipe.type.toLowerCase();
 const item: any = {
 name: customItemName().trim() || baseName,
 displayName: customItemName().trim() || baseName,
-type: isConsumable ? recipe.type.toLowerCase() : (isWeapon ? 'weapon' : 'armour'),
-subType: recipe.type.toLowerCase(),
+// Accessories are their OWN type - 'armour' made the card look for
+// Armours/ring.png (missing) and fall back to the square sprite.
+type: isConsumable ? subType : (isWeapon ? 'weapon' : (isAccessory ? 'accessory' : 'armour')),
+subType,
 tier: 'Crafted', rarity: 'crafted', identifications: {},
 requirements: { level: recipe.level?.maximum || 1, strength: 0, dexterity: 0, intelligence: 0, defence: 0, agility: 0 },
 base: {}
@@ -564,7 +564,9 @@ let durMin = Math.round(normDurMin * multi);
 let durMax = Math.round(normDurMax * multi);
 let durationMin = Math.round((recipe.duration?.minimum || 0) * multi);
 let durationMax = Math.round((recipe.duration?.maximum || 0) * multi);
-let charges = recipe.basicString ? 3 : 1;
+// Every crafted consumable starts with 3 charges in game; ingredient
+// boosts ADD to that base (and negatives subtract from it).
+let charges = 3;
 let powderSlots = 0;
 const baseDef: Record<string, number> = { earth: 0, thunder: 0, water: 0, fire: 0, air: 0 };
 ings.forEach((ing, i) => {
@@ -666,7 +668,6 @@ const unresolvedCount = createMemo(() => {
 engineIngredients().length;
 return ingredients().filter((i: any) => i && !i.isPowder && !resolveEngineIngredientName(i.displayName || i.name)).length;
 });
-
 let engineTimer: any = null;
 createEffect(() => {
 const local = localCraft();
@@ -710,7 +711,16 @@ for (const [k, v] of Object.entries(eng.identifications)) merged.identifications
 }
 if (eng.powderSlots > 0) merged.powderSlots = Math.min(eng.powderSlots, 3);
 if (isConsumableType()) {
-if (eng.duration) merged.consumableOnlyIDs = { duration: eng.duration, charges: Math.max(1, eng.charges || 1) };
+// The engine reports the ingredient charge DELTA (0 on a plain craft), so
+// taking it alone displayed "1 charge". Keep the game's base of 3 plus the
+// local ingredient boosts, and accept the engine value when it is larger
+// (engine-only ingredients / full-value reads).
+const localCharges = Number(local.consumableOnlyIDs?.charges) || 3;
+const localDuration = Number(local.consumableOnlyIDs?.duration) || 1;
+merged.consumableOnlyIDs = {
+duration: eng.duration || localDuration,
+charges: Math.max(1, localCharges, eng.charges || 0)
+};
 } else {
 if (eng.durability) merged.itemOnlyIDs = { durabilityModifier: Math.floor(eng.durability) * 1000 };
 const rq = eng.reqs;
@@ -887,7 +897,6 @@ commit('Imported crafting link');
 say(missing > 0 ? `Imported - ${missing} ingredient(s) not in your database.` : 'Crafted item imported!');
 } catch (e: any) { say('Import failed: ' + (e?.message || 'unknown')); }
 };
-
 const modalItems = createMemo(() => {
 if (activeSlot() === null || !globalState.isLoaded) return [];
 const base = engineIngredients();
@@ -932,9 +941,10 @@ const filledCount = createMemo(() => ingredients().filter(Boolean).length);
 
 return (
 <div ref={rootRef}
-class="h-full w-full animate-fade-in p-4 md:p-6 overflow-y-auto wynn-scrollbar relative font-sans text-[#dcdcdc]"
+class={`h-full w-full animate-fade-in p-4 md:p-6 overflow-y-auto wynn-scrollbar relative font-sans text-[#dcdcdc] ${flat() ? 'wb-flat' : ''}`}
 onPointerEnter={claimHistoryScope} onPointerDown={claimHistoryScope} onFocusIn={claimHistoryScope}>
 <Styles />
+
 <Show when={isSaveModalOpen()}>
 <div class="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setIsSaveModalOpen(false)}>
 <div class="bg-[#181a1b] border border-[#2e3033] rounded-xl p-6 shadow-2xl flex flex-col gap-4 w-full max-w-sm mx-4" onClick={e => e.stopPropagation()}>
@@ -975,6 +985,7 @@ You are editing <strong class="text-white">{loadedCraftName()}</strong>. Update 
 </div>
 </div>
 </Show>
+
 <Show when={isImportOpen()}>
 <div class="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setIsImportOpen(false)}>
 <div class="bg-[#181a1b] border border-[#2e3033] rounded-lg p-6 shadow-2xl flex flex-col gap-4 w-full max-w-lg mx-4" onClick={e => e.stopPropagation()}>
@@ -991,6 +1002,7 @@ You are editing <strong class="text-white">{loadedCraftName()}</strong>. Update 
 </div>
 </div>
 </Show>
+
 <Show when={activeSlot() !== null}>
 <div class="fixed inset-y-0 right-0 left-0 md:left-64 z-[100] flex items-center justify-center p-4 sm:p-8">
 <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={() => setActiveSlot(null)} />
@@ -1023,7 +1035,13 @@ commit(`Slot ${slotNo}: ${item.displayName || item.name}`);
 </div>
 </Show>
 
-<div class="mb-4 flex justify-between items-center bg-[#1a1c1d] border border-[#2e3033] p-2 rounded-lg shadow-md flex-wrap gap-2">
+{/* TOP BAR - the one place that keeps a (mild) gradient */}
+<div class="mb-4 flex justify-between items-center border p-2 rounded-lg shadow-md flex-wrap gap-2"
+style={{
+background: `linear-gradient(100deg, ${props.primaryColor}26, #1a1c1d 45%, #14161a)`,
+'border-color': `${props.primaryColor}3d`,
+'border-left': `3px solid ${props.primaryColor}`
+}}>
 <div class="flex gap-2 flex-wrap items-center">
 <button class="wb-btn px-4 py-2 text-xs font-bold flex items-center gap-1.5 text-emerald-400 border-emerald-900/50" onClick={openSaveModal} disabled={!craftedItem()}>
 <Save size={14} /> {loadedCraftId() ? 'Save / Update' : 'Save to Profile'}
@@ -1093,6 +1111,7 @@ class="flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#444] bg-[#1
 </Show>
 </div>
 </Show>
+
 <Show when={parityNote()}>
 <div class="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/8 p-2.5 flex items-start gap-2">
 <AlertTriangle size={13} class="text-amber-400 shrink-0 mt-0.5" />
@@ -1173,6 +1192,7 @@ onClick={() => { setAttackSpeed(s); commit(`Attack speed: ${s.charAt(0) + s.slic
 </div>
 </Show>
 </div>
+
 <Show when={recipeMaterials().length > 0}>
 <div class="wb-panel p-3 flex flex-col gap-2">
 <span class="text-white font-bold font-ascii text-sm">Required Materials:</span>
@@ -1188,6 +1208,7 @@ onClick={() => { setAttackSpeed(s); commit(`Attack speed: ${s.charAt(0) + s.slic
 </div>
 </div>
 </Show>
+
 <div class="grid gap-6 mt-2" style={{ 'grid-template-columns': `repeat(${ingCols()}, minmax(0, 1fr))` }}>
 <For each={[0, 1]}>{col => (
 <div class="flex flex-col gap-3 min-w-0">
@@ -1236,6 +1257,7 @@ class="absolute top-[3px] left-[3px] z-10 p-[3px] rounded bg-[#1a1c1d]/95 border
 </div>
 )}</For>
 </div>
+
 <Show when={ingredients().some(ing => ing)}>
 <div class="wb-panel p-4 mt-2 flex flex-col gap-3">
 <h3 class="text-white font-bold font-ascii text-sm uppercase tracking-widest border-b border-[#2e3033] pb-2">Ingredients</h3>
@@ -1247,6 +1269,7 @@ class="absolute top-[3px] left-[3px] z-10 p-[3px] rounded bg-[#1a1c1d]/95 border
 </div>
 </Show>
 </div>
+
 <div class="shrink-0 flex flex-col gap-3 min-w-0"
 style={{
 width: side() ? '400px' : '100%',
