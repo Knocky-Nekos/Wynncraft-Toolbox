@@ -9,6 +9,8 @@ import {
 useRecentPlayers, rememberPlayer, forgetPlayer, clearRecentPlayers
 } from '../store/lookupHistoryStore';
 import { KitStyles, Hero, Panel, Chip, StatTile, InfoRow, EmptyState, TabPill, fmtNum, fmtHours, timeAgo } from './Kit';
+import PlayerSkinViewer from './PlayerSkinViewer';
+import { prefetchSkin } from '../engine/mojangSkinClient';
 const PROFESSIONS: { key: string; label: string; icon: string }[] = [
 { key: 'farming', label: 'Farming', icon: '/wynncraft/Filter/Gethering Type/Farming.webp' },
 { key: 'mining', label: 'Mining', icon: '/wynncraft/Filter/Gethering Type/Mining.webp' },
@@ -311,7 +313,8 @@ class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500/4
 sub="Type a Wynncraft player name above and press the button. Levels, professions, gamemodes, dungeons, raids, raid statistics and quests are pulled from the official API." />
 </Panel>
 }>
-{/* ACCOUNT OVERVIEW */}
+{/* ACCOUNT OVERVIEW (half width) + 3D SKIN (half width, loads independently) */}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
 <Panel title={main()?.username || p.api()!.username} icon={<User size={15} />} accent={p.accent} delay={60}
 note={`Snapshot from ${timeAgo(p.api()!.fetchedAt)}`}
 right={
@@ -353,17 +356,18 @@ title="Open the Guild tab">
 <InfoRow label="Content completion" value={`${stat(gd().contentCompletion)} pts`} color="#c084fc" />
 <InfoRow label="PvP kills / deaths" value={`${stat(gd().pvp?.kills)} / ${stat(gd().pvp?.deaths)}`} />
 </div>
-<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
+<div class="grid grid-cols-2 md:grid-cols-3 gap-2">
 <StatTile label="Total Level" value={stat(gd().totalLevel)} hue="#55ff55" />
 <StatTile label="Playtime" value={fmtHours(main()?.playtime)} hue="#22d3ee" />
 <StatTile label="Mobs Killed" value={stat(gd().mobsKilled)} hue="#ff5555" />
 <StatTile label="Chests Found" value={stat(gd().chestsFound)} hue="#ffaa00" />
 <StatTile label="Quests Done" value={stat(gd().completedQuests)} hue="#c084fc" />
-<StatTile label="Wars" value={stat(gd().wars)} hue="#fb7185" />
+<StatTile label="Wars" value={stat(gd().wars)} hue="#ff1034" />
 <StatTile label="World Events" value={stat(gd().worldEvents)} hue="#38bdf8" />
 <StatTile label="Lootruns" value={stat(gd().lootruns)} hue="#ffdf71" />
 <StatTile label="Caves" value={stat(gd().caves)} hue="#34d399" />
-<StatTile label="Dungeons / Raids" value={`${stat(gd().dungeons?.total)} / ${stat(gd().raids?.total)}`} hue="#55ffff" />
+<StatTile label="Dungeons" value={stat(gd().dungeons?.total)} hue="#fa813c" />
+<StatTile label="Raids" value={stat(gd().raids?.total)} hue="#ff9100" />
 </div>
 <Show when={p.api()!.charactersNote}>
 <p class="text-[11px] text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-lg p-2.5 leading-relaxed">
@@ -371,6 +375,12 @@ title="Open the Guild tab">
 </p>
 </Show>
 </Panel>
+<PlayerSkinViewer
+username={String(main()?.username || p.api()!.username || '')}
+uuid={main()?.uuid || null}
+accent={p.accent}
+/>
+</div>
 {/* RAID STATS + RANKINGS */}
 <Show when={rs() || ranks().length > 0}>
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
@@ -519,9 +529,9 @@ style={lifeState(s().c) === 'died' ? { background: 'rgba(244,63,94,.2)', color: 
 </p>
 <p class="text-[11px] text-slate-400 leading-snug mt-0.5">
 {lifeState(s().c) === 'died'
-? `This character's hardcore run ended in death (meta.died = true).`
+? `This character's Hardcore run over - this character is dead.`
 : lifeState(s().c) === 'alive'
-? `Still alive on hardcore. One life - no mistakes.`
+? `Hardcore run still going.`
 : `The alive/dead flag is private for this character (hunted characters are Guild & Friends by default), so it cannot be read publicly.`}
 </p>
 </div>
@@ -582,7 +592,7 @@ return (
 <InfoRow label="Logins" value={stat(s().c?.logins)} />
 <InfoRow label="Discoveries" value={stat(s().c?.discoveries)} />
 <InfoRow label="Wars" value={stat(s().c?.wars)} />
-<InfoRow label="Lootruns / caves" value={`${stat(s().c?.lootruns)} / ${stat(s().c?.caves)}`} />
+<InfoRow label="Caves" value={stat(s().c?.caves)} />
 <InfoRow label="World events" value={stat(s().c?.worldEvents)} />
 <Show when={Number(s().c?.blocksWalked) >= 0}>
 <InfoRow label="Blocks walked" value={stat(s().c?.blocksWalked)} />
@@ -725,6 +735,13 @@ setCharInput(suggestion);
 charInputSeeded = true;
 }
 });
+// Warm the skin for an account we already have stored. Fire-and-forget: it
+// never delays the stats, and the client dedupes it against the viewer.
+createEffect(() => {
+const api = props.currentPlayer?.apiPlayer;
+const nm = String(api?.username || '').trim();
+if (nm) prefetchSkin(nm, api?.main?.uuid || null);
+});
 const requestBound = async () => {
 // Locked = the NAME is frozen, not the data. Always refresh the bound
 // account itself, so the lock can never block a data update.
@@ -736,6 +753,9 @@ setError(locked()
 return;
 }
 setLoading(true); setError(null);
+// Ask for EVERYTHING at once. The skin downloads in parallel and is never
+// awaited here - the page renders the moment the Wynncraft stats land.
+prefetchSkin(name);
 try {
 const res = await window.wynnApi.fetchPlayer(name);
 if (res.success && res.data) {
@@ -761,6 +781,8 @@ const name = String(nameArg ?? lookupInput()).trim();
 if (!name) { setLookupError('Enter a player name first.'); return; }
 setLookupInput(name);
 setLookupLoading(true); setLookupError(null);
+// Same parallel prefetch - stats first, skin whenever it arrives.
+prefetchSkin(name);
 try {
 const res = await window.wynnApi.fetchPlayer(name);
 if (res.success && res.data) {
@@ -834,7 +856,7 @@ accent="#22d3ee"
 allowNav={false}
 selectedId={lookupSelectedId}
 setSelectedId={setLookupSelectedId}
-savedHint="Quick lookup - never saved"
+savedHint="Quick lookup"
 recent={useRecentPlayers()}
 onPickRecent={(n) => requestLookup(n)}
 onForgetRecent={forgetPlayer}

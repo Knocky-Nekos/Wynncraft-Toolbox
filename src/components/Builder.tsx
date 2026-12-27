@@ -1380,13 +1380,12 @@ You are editing <strong class="text-white">{loadedBuildName()}</strong>. Update 
 <Show when={importOpen()}>
 <div class="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setImportOpen(false)}>
 <div class="bg-[#181a1b] border border-[#2e3033] rounded-lg p-6 flex flex-col gap-4 w-full max-w-lg mx-4" onClick={e => e.stopPropagation()}>
-<h3 class="text-white font-bold tracking-widest uppercase text-sm">Import Build URL <strong class="text-red-300">(BETA)</strong></h3>
+<h3 class="text-white font-bold tracking-widest uppercase text-sm">Import Build URL</h3>
 <input type="text" placeholder="https://wynnbuilder.github.io/#…" value={importText()} onInput={e => setImportText(e.currentTarget.value)} autofocus class="wb-input w-full py-2 px-3 text-sm" />
 <p class="text-[10px] text-slate-500 leading-relaxed">
 Links are read in a separate throwaway calculator. FULL import keeps your ability tree, tomes,
 aspects and skill points. If a build ever stalls the calculator you can strip it back to gear only
 from the red banner.
-<strong class="text-red-300"> This feature is EXPERIMENTAL it might not work.</strong>
 </p>
 <div class="flex justify-end gap-2 pt-3 border-t border-[#333]">
 <button class={btn} onClick={() => setImportOpen(false)}>Cancel</button>

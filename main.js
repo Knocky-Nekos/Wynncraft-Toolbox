@@ -19,15 +19,18 @@ fetchTerritoryList, fetchPlayerLocations, fetchMapMarkers, fetchWorldEvents,
 fetchMapPresence, fetchPlayerLocation
 } from './src/backend/wynncraftApi.js';
 import { getAuthStatus, setToken, clearToken, verifySession } from './src/backend/wynncraftAuth.js';
-
+import { fetchMojangSkin } from './src/backend/mojangSkin.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const isDev = !app.isPackaged;
-
+// Windows toasts / taskbar grouping show the AppUserModelID when no shortcut
+// registration resolves it. Use the friendly product name so notifications
+// read "Wynncraft Toolbox" instead of "electron.app.Electron".
+app.setName('Wynncraft Toolbox');
+if (process.platform === 'win32') app.setAppUserModelId('Wynncraft Toolbox');
 protocol.registerSchemesAsPrivileged([
 { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }
 ]);
-
 function writeEnginePathHint() {
 if (app.isPackaged) return;
 try {
@@ -54,20 +57,17 @@ if (f && fs.existsSync(f) && fs.statSync(f).isFile()) return f;
 }
 return null;
 }
-
 const ENGINE_PREFIXES = ['wb/', 'data/', 'thirdparty/', 'js/', 'css/', 'media/'];
 let mainWindow = null;
 let splashWindow = null;
 let splashClosed = false;
 let mainReady = false;
 const DEV_ORIGIN = 'http://localhost:5173';
-
 function isInternalUrl(url) {
 return url.startsWith('app://') || url.startsWith(DEV_ORIGIN) ||
 /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(url) ||
 url.startsWith('about:') || url.startsWith('data:') || url.startsWith('blob:');
 }
-
 app.on('web-contents-created', (_event, contents) => {
 contents.setWindowOpenHandler(({ url }) => {
 if (/^https?:\/\//i.test(url)) { try { shell.openExternal(url); } catch (e) { } }
@@ -85,7 +85,6 @@ if (details.isMainFrame) { try { shell.openExternal(url); } catch (e) { } }
 });
 contents.on('will-prevent-unload', (event) => { event.preventDefault(); });
 });
-
 function blockDevtoolsShortcuts(webContents) {
 webContents.on('before-input-event', (event, input) => {
 if (input.type !== 'keyDown') return;
@@ -99,7 +98,6 @@ if (ctrl && alt && (key === 'i' || key === 'j' || key === 'c')) { event.preventD
 if (ctrl && !shift && key === 'u') { event.preventDefault(); }
 });
 }
-
 function setSplash(pct, label) {
 if (!splashWindow || splashWindow.isDestroyed()) return;
 const p = Number(pct) || 0;
@@ -132,7 +130,6 @@ if (isDev) splashWindow.loadURL('http://localhost:5173/splash.html');
 else splashWindow.loadURL('app://-/splash.html');
 setSplash(6, 'Starting up…');
 }
-
 const createWindow = () => {
 mainWindow = new BrowserWindow({
 width: 1280, height: 800, minWidth: 900, minHeight: 600,
@@ -151,7 +148,6 @@ mainWindow.once('closed', () => { clearTimeout(failsafe); mainWindow = null; });
 if (isDev) { mainWindow.loadURL('http://localhost:5173'); mainWindow.webContents.openDevTools(); }
 else { mainWindow.loadURL('app://-/'); }
 };
-
 app.whenReady().then(() => {
 writeEnginePathHint();
 protocol.handle('app', async (request) => {
@@ -176,7 +172,6 @@ return net.fetch(pathToFileURL(file).toString());
 createSplash();
 createWindow();
 });
-
 // IPC
 ipcMain.handle('wynncraft:splash-progress', (e, pct, label) => { setSplash(pct, label); return true; });
 ipcMain.handle('wynncraft:app-ready', () => { revealMain(); return true; });
@@ -207,7 +202,8 @@ ipcMain.handle('wynncraft:delete-build-file', async (event, buildId, buildName) 
 ipcMain.handle('wynncraft:save-build-to-custom-path', async (event, buildData) => await saveBuildToCustomPath(buildData));
 ipcMain.handle('wynncraft:fetch-player', async (event, username) => await fetchPlayerData(username));
 ipcMain.handle('wynncraft:fetch-guild', async (event, guildName) => await fetchGuildData(guildName));
-
+// OFFICIAL MOJANG SKIN (main process - Mojang's API has no CORS headers)
+ipcMain.handle('wynncraft:mojang-skin', async (event, payload) => await fetchMojangSkin(payload || {}));
 // MAP MODULE
 ipcMain.handle('wynncraft:map-territories', async () => await fetchTerritoryList());
 ipcMain.handle('wynncraft:map-players', async () => await fetchPlayerLocations());
@@ -225,12 +221,10 @@ if (typeof fetchPlayerLocation === 'function') return await fetchPlayerLocation(
 } catch (e) { return { success: false, error: e?.message || 'Locate failed.' }; }
 return { success: false, error: 'Locate route unavailable.' };
 });
-
 // Wynncraft access-token login
 ipcMain.handle('wynncraft:auth-status', async () => await getAuthStatus());
 ipcMain.handle('wynncraft:auth-set-token', async (event, token) => await setToken(token));
 ipcMain.handle('wynncraft:auth-logout', async () => await clearToken());
 ipcMain.handle('wynncraft:auth-verify', async () => await verifySession());
-
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 app.on('activate', () => { if (mainWindow === null) createWindow(); });

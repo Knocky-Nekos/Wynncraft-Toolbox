@@ -1,94 +1,41 @@
-// src/components/SkinMaker.tsx
-// src/components/SkinMaker.tsx
-// Pixel Studio: skins, cape + elytra sheets and guild banners.
-//
-// INTERFACE STYLES: flat (default) squares every corner in the studio (tools,
-// palettes, boards, previews, library cards, modals), calms the card hover and
-// squares the scrollbars / slider thumbs. Colours and gradients stay.
 import { createSignal, createMemo, createEffect, Show, For, onMount, onCleanup, batch } from 'solid-js';
 import {
 Pencil, Eraser, PaintBucket, Pipette, Sun, Moon, Download, Upload, Save, Trash2, Edit, X,
 Folder, Search, RotateCcw, Layers, Sparkles, Play, Pause, Shirt, User, Check, AlertTriangle,
 Info, SquareDashed, Scissors, Copy, ClipboardPaste, FlipHorizontal, FlipVertical, Eye, EyeOff,
-Flag, ArrowUp, ArrowDown, Shuffle, Code, Feather, Palette, ZoomIn
+Flag, ArrowUp, ArrowDown, Shuffle, Code, Feather, Palette, ZoomIn, RefreshCw
 } from 'lucide-solid';
 import { showToast } from '../store/toastStore';
 import { KitStyles, Hero, Panel, Chip, TabPill, EmptyState } from './Kit';
+import Skin3DCanvas, { type CamRequest } from './Skin3DCanvas';
+import { fetchSkin } from '../engine/mojangSkinClient';
+import {
+skinLayout, faceRects, wingCut, CAPE_SPEC, ELYTRA_SPEC, FACE_NAMES,
+type Spec, type Rect, type FaceName, type ModelId, type SkinPose, type WingPose, type CapePose
+} from '../engine/skin3dRig';
 // ---------------------------------------------------------------------------
 // TYPES
 // ---------------------------------------------------------------------------
-type V3 = [number, number, number];
 type PartId = 'head' | 'body' | 'rightArm' | 'leftArm' | 'rightLeg' | 'leftLeg';
 type LayerId = 'base' | 'overlay';
-type ModelId = 'classic' | 'slim';
 type ToolId = 'pencil' | 'eraser' | 'fill' | 'picker' | 'lighten' | 'darken' | 'select';
-type PoseId = 'idle' | 'walk' | 'wave' | 'statue';
-type WingPose = 'stand' | 'sneak' | 'fly' | 'flap';
-type CapePose = 'still' | 'walk' | 'sneak' | 'gust';
+type PoseId = SkinPose;
 type SurfaceId = 'skin' | 'gear';
 type ViewTab = 'skin' | 'gear' | 'banner' | 'library';
 type LibKind = 'all' | 'skin' | 'banner' | 'gear';
 type GearView = 'elytra' | 'cape' | 'both';
 type GearFocus = 'all' | 'cape' | 'elytra';
-interface Spec { x: number; y: number; w: number; h: number; d: number }
-type Rect = [number, number, number, number];
-type FaceName = 'top' | 'bottom' | 'right' | 'front' | 'left' | 'back';
-const FACE_NAMES: FaceName[] = ['top', 'bottom', 'right', 'front', 'left', 'back'];
 const SKIN_LETTER: Record<FaceName, string> = { top: 'u', bottom: 'd', right: 'r', front: 'f', left: 'l', back: 'b' };
 const CAPE_LETTER: Record<FaceName, string> = { front: 'ART', back: 'in', top: 'top', bottom: 'btm', right: 'e1', left: 'e2' };
 const WING_LETTER: Record<FaceName, string> = { back: 'ART', front: 'in', top: 'top', bottom: 'btm', right: 'in', left: 'out' };
-const D2R = Math.PI / 180;
 const PART_LABEL: Record<PartId, string> = {
 head: 'HEAD', body: 'BODY', rightArm: 'ARM R', leftArm: 'ARM L', rightLeg: 'LEG R', leftLeg: 'LEG L'
 };
 const PARTS: PartId[] = ['head', 'body', 'rightArm', 'leftArm', 'rightLeg', 'leftLeg'];
-// Vanilla UV boxes. BOTH live on the SAME 64x32 sheet and never overlap:
-//   cape   -> x 0..21,  y 0..16   (art on FRONT rect 1,1,10,16)
-//   elytra -> x 22..45, y 0..21   (art on BACK rect 36,2,10,20)
-const CAPE_SPEC: Spec = { x: 0, y: 0, w: 10, h: 16, d: 1 };
-const ELYTRA_SPEC: Spec = { x: 22, y: 0, w: 10, h: 20, d: 2 };
 const DEFAULT_SKIN = '/skinmaker/default.png';
 const DEFAULT_CAPE = '/skinmaker/defaultcape.png';
-function skinLayout(model: ModelId): Record<string, Spec> {
-const aw = model === 'slim' ? 3 : 4;
-return {
-head: { x: 0, y: 0, w: 8, h: 8, d: 8 },
-body: { x: 16, y: 16, w: 8, h: 12, d: 4 },
-rightArm: { x: 40, y: 16, w: aw, h: 12, d: 4 },
-leftArm: { x: 32, y: 48, w: aw, h: 12, d: 4 },
-rightLeg: { x: 0, y: 16, w: 4, h: 12, d: 4 },
-leftLeg: { x: 16, y: 48, w: 4, h: 12, d: 4 },
-headO: { x: 32, y: 0, w: 8, h: 8, d: 8 },
-bodyO: { x: 16, y: 32, w: 8, h: 12, d: 4 },
-rightArmO: { x: 40, y: 32, w: aw, h: 12, d: 4 },
-leftArmO: { x: 48, y: 48, w: aw, h: 12, d: 4 },
-rightLegO: { x: 0, y: 32, w: 4, h: 12, d: 4 },
-leftLegO: { x: 0, y: 48, w: 4, h: 12, d: 4 }
-};
-}
-function faceRects(s: Spec): Record<FaceName, Rect> {
-const { x, y, w, h, d } = s;
-return {
-top: [x + d, y, w, d],
-bottom: [x + d + w, y, w, d],
-right: [x, y + d, d, h],
-front: [x + d, y + d, w, h],
-left: [x + d + w, y + d, d, h],
-back: [x + d + w + d, y + d, w, h]
-};
-}
 const layerKey = (p: PartId, l: LayerId) => l === 'base' ? p : (p + 'O');
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-// The vanilla elytra silhouette, straight from minecraft-cape-creator's
-// clearRect calls, expressed on the BACK art rect (u 0..9, v 0..19).
-const wingCut = (u: number, v: number): boolean =>
-(u === 0 && v >= 14) ||
-(u === 1 && v >= 17) ||
-(u === 2 && v >= 19) ||
-(u === 6 && v === 0) ||
-(u === 7 && v <= 1) ||
-(u === 8 && v <= 4) ||
-(u === 9 && v <= 8);
 // ---------------------------------------------------------------------------
 // SURFACES  (both start completely blank)
 // ---------------------------------------------------------------------------
@@ -108,8 +55,6 @@ const SURF: Record<SurfaceId, Surface> = {
 skin: makeSurface('skin', 64, 64),
 gear: makeSurface('gear', 64, 32)
 };
-const scratch = mkCanvas(64, 64);
-const scratchX = scratch.getContext('2d')!;
 // ---------------------------------------------------------------------------
 // HOISTED STATE
 // ---------------------------------------------------------------------------
@@ -154,9 +99,15 @@ const [sel, setSel] = createSignal<Rect | null>(null);
 const [floatPos, setFloatPos] = createSignal<{ x: number; y: number } | null>(null);
 const [scale, setScale] = createSignal(8);
 const [boardReady, setBoardReady] = createSignal(0);
-const [, setPvReady] = createSignal(0);
 const [winH, setWinH] = createSignal(typeof window !== 'undefined' ? window.innerHeight : 900);
 const [rootW, setRootW] = createSignal(1400);
+// Shared-canvas camera requests (view presets / reset).
+const [camReq, setCamReq] = createSignal<CamRequest | null>(null);
+let camSeq = 0;
+// Skin downloader (official Mojang pipeline via the shared client).
+const [dlName, setDlName] = createSignal('');
+const [dlBusy, setDlBusy] = createSignal(false);
+const [dlNote, setDlNote] = createSignal<{ tone: 'ok' | 'warn' | 'err'; text: string } | null>(null);
 // Library
 const [libKind, setLibKind] = createSignal<LibKind>('all');
 const [libSearch, setLibSearch] = createSignal('');
@@ -463,10 +414,14 @@ const ra = faceRects(L.rightArm), la = faceRects(L.leftArm);
 const rl = faceRects(L.rightLeg), ll = faceRects(L.leftLeg);
 for (const f of FACE_NAMES) { flipCopy(ra[f], la[f]); flipCopy(rl[f], ll[f]); }
 }
+// Keep the previous pixels as ONE undo step - fetch / import / template are
+// all reversible with Ctrl+Z instead of wiping the history.
+sf.undo.push(sf.ctx.getImageData(0, 0, sf.w, sf.h));
+if (sf.undo.length > 60) sf.undo.shift();
+sf.redo = [];
 sf.ctx.clearRect(0, 0, sf.w, sf.h);
 sf.ctx.imageSmoothingEnabled = false;
 sf.ctx.drawImage(tmp, 0, 0);
-sf.undo = []; sf.redo = [];
 clearTransient(); bump(); syncHist();
 return true;
 }
@@ -501,93 +456,6 @@ const download = (dataUrl: string, filename: string) => {
 const a = document.createElement('a'); a.href = dataUrl; a.download = filename; a.click();
 };
 const safeName = (n: string) => String(n || 'untitled').replace(/[^a-z0-9_-]/gi, '_');
-// ---------------------------------------------------------------------------
-// 3D RIGS
-// ---------------------------------------------------------------------------
-interface Box3 {
-part: string; layer: LayerId; src: SurfaceId; ghost: boolean;
-pos: V3;
-pivot: V3 | null;
-order: 'zx' | 'xz';
-doubleSided: boolean;
-faces: { name: FaceName; rect: Rect; corners: V3[]; normal: V3 }[];
-}
-function boxFrom(
-part: string, layer: LayerId, src: SurfaceId, spec: Spec,
-size: V3, pos: V3, pivot: V3 | null,
-ghost = false, order: 'zx' | 'xz' = 'zx', doubleSided = false
-): Box3 {
-const [w, h, dp] = size; const hw = w / 2, hh = h / 2, hd = dp / 2;
-const rects = faceRects(spec);
-const C = (x: number, y: number, z: number): V3 => [x, y, z];
-const faces: Box3['faces'] = [
-{ name: 'front', rect: rects.front, normal: [0, 0, 1], corners: [C(-hw, hh, hd), C(hw, hh, hd), C(hw, -hh, hd), C(-hw, -hh, hd)] },
-{ name: 'back', rect: rects.back, normal: [0, 0, -1], corners: [C(hw, hh, -hd), C(-hw, hh, -hd), C(-hw, -hh, -hd), C(hw, -hh, -hd)] },
-{ name: 'right', rect: rects.right, normal: [-1, 0, 0], corners: [C(-hw, hh, -hd), C(-hw, hh, hd), C(-hw, -hh, hd), C(-hw, -hh, -hd)] },
-{ name: 'left', rect: rects.left, normal: [1, 0, 0], corners: [C(hw, hh, hd), C(hw, hh, -hd), C(hw, -hh, -hd), C(hw, -hh, hd)] },
-{ name: 'top', rect: rects.top, normal: [0, 1, 0], corners: [C(-hw, hh, -hd), C(hw, hh, -hd), C(hw, hh, hd), C(-hw, hh, hd)] },
-{ name: 'bottom', rect: rects.bottom, normal: [0, -1, 0], corners: [C(-hw, -hh, -hd), C(hw, -hh, -hd), C(hw, -hh, hd), C(-hw, -hh, hd)] }
-];
-return { part, layer, src, ghost, pos, pivot, order, doubleSided, faces };
-}
-const mapCorners = (b: Box3, f: (v: V3) => V3): Box3 => ({
-...b, faces: b.faces.map(x => ({ ...x, corners: x.corners.map(f), normal: f(x.normal) }))
-});
-const mirrorX = (b: Box3): Box3 => mapCorners(b, v => [-v[0], v[1], v[2]]);
-const turnYpi = (b: Box3): Box3 => mapCorners(b, v => [-v[0], v[1], -v[2]]);
-function buildSkinBoxes(m: ModelId, outer: boolean): Box3[] {
-const L = skinLayout(m);
-const aw = m === 'slim' ? 3 : 4;
-const defs: [PartId, LayerId, Spec, V3, V3, V3 | null][] = [
-['head', 'base', L.head, [8, 8, 8], [0, 28, 0], [0, 24, 0]],
-['body', 'base', L.body, [8, 12, 4], [0, 18, 0], null],
-['rightArm', 'base', L.rightArm, [aw, 12, 4], [-(4 + aw / 2), 18, 0], [-(4 + aw / 2), 24, 0]],
-['leftArm', 'base', L.leftArm, [aw, 12, 4], [4 + aw / 2, 18, 0], [4 + aw / 2, 24, 0]],
-['rightLeg', 'base', L.rightLeg, [4, 12, 4], [-2, 6, 0], [-2, 12, 0]],
-['leftLeg', 'base', L.leftLeg, [4, 12, 4], [2, 6, 0], [2, 12, 0]]
-];
-if (outer) {
-defs.push(
-['head', 'overlay', L.headO, [8.5, 8.5, 8.5], [0, 28, 0], [0, 24, 0]],
-['body', 'overlay', L.bodyO, [8.5, 12.5, 4.5], [0, 18, 0], null],
-['rightArm', 'overlay', L.rightArmO, [aw + 0.5, 12.5, 4.5], [-(4 + aw / 2), 18, 0], [-(4 + aw / 2), 24, 0]],
-['leftArm', 'overlay', L.leftArmO, [aw + 0.5, 12.5, 4.5], [4 + aw / 2, 18, 0], [4 + aw / 2, 24, 0]],
-['rightLeg', 'overlay', L.rightLegO, [4.5, 12.5, 4.5], [-2, 6, 0], [-2, 12, 0]],
-['leftLeg', 'overlay', L.leftLegO, [4.5, 12.5, 4.5], [2, 6, 0], [2, 12, 0]]
-);
-}
-return defs.map(([part, layer, spec, size, pos, pivot]) => boxFrom(part, layer, 'skin', spec, size, pos, pivot));
-}
-// Wing pivots on its TOP-INNER corner at the shoulder line.
-const WING_PX = 2, WING_PY = 22, WING_PZ = -2;
-function buildElytraBoxes(): Box3[] {
-const left = boxFrom(
-'leftWing', 'base', 'gear', ELYTRA_SPEC, [12, 22, 4],
-[WING_PX + 2, WING_PY - 11, WING_PZ - 1],
-[WING_PX, WING_PY, WING_PZ],
-false, 'xz', true
-);
-const rightCore = boxFrom(
-'rightWing', 'base', 'gear', ELYTRA_SPEC, [12, 22, 4],
-[-(WING_PX + 2), WING_PY - 11, WING_PZ - 1],
-[-WING_PX, WING_PY, WING_PZ],
-false, 'xz', true
-);
-return [left, mirrorX(rightCore)];
-}
-const CAPE_TILT = 0.2;
-const CAPE_PIVOT: V3 = [
-0,
-6.25 + 18 - 8 + 8 * Math.cos(CAPE_TILT),
--3 - 0.5 + 8 * Math.sin(CAPE_TILT)
-];
-function buildCapeBoxes(pushBack = 0): Box3[] {
-const core = boxFrom('cape', 'base', 'gear', CAPE_SPEC, [10, 16, 1], [0, 0, 0], null);
-const shifted = mapCorners(core, v => [v[0], v[1] - 8, v[2]]);
-const turned = turnYpi(shifted);
-const p: V3 = [CAPE_PIVOT[0], CAPE_PIVOT[1], CAPE_PIVOT[2] - pushBack];
-return [{ ...turned, pos: p, pivot: p, order: 'zx', doubleSided: true }];
-}
 // ---------------------------------------------------------------------------
 // BANNER DATA (same mask files the Guild tab uses)
 // ---------------------------------------------------------------------------
@@ -1101,224 +969,18 @@ e.preventDefault();
 const i = TOOLS.findIndex(t => t.id === tool());
 setTool(TOOLS[(i + (e.deltaY > 0 ? 1 : -1) + TOOLS.length) % TOOLS.length].id);
 };
-// ---- 3D preview ----
-let pvWrapEl: HTMLDivElement | null = null;
-let pvCvEl: HTMLCanvasElement | null = null;
-let yaw = 0.5, pitch = 0.12, yawT = 0.5, pitchT = 0.12, sc = 8, scT = 8;
-let drag3 = false, moved3 = 0, lx = 0, ly = 0;
-let raf = 0, lastT = 0;
-const rigBoxes = createMemo<Box3[]>(() => {
-viewTab(); model(); showOuter(); showBody(); gearView();
-if (activeId() === 'skin') return buildSkinBoxes(model(), showOuter());
-const ghost = showBody() ? buildSkinBoxes(model(), false).map(b => ({ ...b, ghost: true })) : [];
-const v = gearView();
-const wings = (v === 'elytra' || v === 'both') ? buildElytraBoxes() : [];
-const cape = (v === 'cape' || v === 'both') ? buildCapeBoxes(v === 'both' ? 6 : 0) : [];
-return [...ghost, ...cape, ...wings];
-});
-const poseAngles = (t: number): Record<string, { rx: number; rz: number; dy?: number }> => {
-const z0 = { rx: 0, rz: 0 };
-const breathe = Math.sin(t * 1.7) * 0.06;
-const skinIdle: Record<string, { rx: number; rz: number; dy?: number }> = {
-head: { rx: Math.sin(t * 0.9) * 0.04, rz: 0 }, body: z0,
-rightArm: { rx: breathe, rz: 0 }, leftArm: { rx: -breathe, rz: 0 },
-rightLeg: z0, leftLeg: z0
+// ---- 3D preview (shared Skin3DCanvas - no renderer lives here anymore) ----
+const setCam = (where: 'back' | 'front' | 'side' | 'top') => setCamReq({ where, n: ++camSeq });
+const resetView = () => {
+setPvZoom(activeId() === 'gear' ? 7 : 8);
+setCamReq({ where: 'reset', n: ++camSeq });
 };
-if (activeId() === 'skin') {
-const p = pose();
-if (p === 'walk') {
-const sw = Math.sin(t * 5) * 0.75;
-return {
-head: { rx: Math.sin(t * 2.5) * 0.06, rz: 0 }, body: z0,
-rightArm: { rx: -sw, rz: 0 }, leftArm: { rx: sw, rz: 0 },
-rightLeg: { rx: sw, rz: 0 }, leftLeg: { rx: -sw, rz: 0 }
-};
-}
-if (p === 'wave') return { ...skinIdle, head: { rx: 0, rz: 0.08 }, rightArm: { rx: 0, rz: -2.3 + Math.sin(t * 7) * 0.28 } };
-if (p === 'statue') return { head: z0, body: z0, rightArm: { rx: 0, rz: -1.57 }, leftArm: { rx: 0, rz: 1.57 }, rightLeg: z0, leftLeg: z0 };
-return skinIdle;
-}
-const v = gearView();
-const out: Record<string, { rx: number; rz: number; dy?: number }> = { ...skinIdle };
-if (v === 'elytra' || v === 'both') {
-const wp = wingPose();
-let rx = 15 * D2R, rz = 8 * D2R, dy = 0;
-if (wp === 'sneak') { rx = 40 * D2R; rz = 45 * D2R; dy = -3; }
-else if (wp === 'fly') { rx = 20 * D2R; rz = 90 * D2R; }
-else if (wp === 'flap') {
-const f = Math.sin(t * 4);
-rx = (20 + f * 7) * D2R;
-rz = (72 + f * 26) * D2R;
-}
-out.leftWing = { rx, rz: rz, dy };
-out.rightWing = { rx, rz: -rz, dy };
-if (wp === 'fly' || wp === 'flap') {
-out.rightLeg = { rx: 0.12, rz: -0.05 };
-out.leftLeg = { rx: 0.12, rz: 0.05 };
-out.rightArm = { rx: 0.2, rz: -0.12 };
-out.leftArm = { rx: 0.2, rz: 0.12 };
-}
-}
-if (v === 'cape' || v === 'both') {
-const cp = capePose();
-let rx = CAPE_TILT, rz = 0, dy = 0;
-if (cp === 'walk') { rx = CAPE_TILT + Math.abs(Math.sin(t * 3)) * 0.34; rz = Math.sin(t * 1.6) * 0.05; }
-else if (cp === 'sneak') { rx = 0.52; dy = -2; }
-else if (cp === 'gust') { rx = CAPE_TILT + 0.28 + Math.sin(t * 3) * 0.24; rz = Math.sin(t * 2.2) * 0.13; }
-out.cape = { rx, rz, dy };
-}
-return out;
-};
-const render3D = (t: number) => {
-raf = requestAnimationFrame(render3D);
-const cv = pvCvEl, wrap = pvWrapEl;
-if (!cv || !wrap || !cv.isConnected) { lastT = t; return; }
-const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016); lastT = t;
-if (autoRotate() && !drag3) yawT += spinSpeed() * dt;
-yaw += (yawT - yaw) * 0.16; pitch += (pitchT - pitch) * 0.16;
-scT = pvZoom(); sc += (scT - sc) * 0.2;
-const dpr = Math.min(window.devicePixelRatio || 1, 2);
-const cw = wrap.clientWidth || 260;
-const ch = activeId() === 'skin' ? 270 : 280;
-if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
-cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
-cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
-}
-const ctx = cv.getContext('2d')!;
-ctx.setTransform(1, 0, 0, 1, 0, 0);
-ctx.clearRect(0, 0, cv.width, cv.height);
-ctx.imageSmoothingEnabled = false;
-const cx = cv.width / 2, cy = cv.height / 2 + 14 * dpr;
-const s = sc * dpr;
-const cyaw = Math.cos(yaw), syaw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-const rot = (p: V3): V3 => {
-const [x, y, z] = p;
-const x1 = x * cyaw + z * syaw, z1 = -x * syaw + z * cyaw;
-return [x1, y * cp - z1 * sp, y * sp + z1 * cp];
-};
-const proj = (p: V3) => ({ x: cx + p[0] * s, y: cy - (p[1] - 16) * s, z: p[2] });
-const time = t / 1000;
-const ang = poseAngles(time);
-const la = lightAngle() * Math.PI / 180;
-const Ld: V3 = [Math.sin(la), 0.55, Math.cos(la)];
-const Ll = Math.hypot(Ld[0], Ld[1], Ld[2]); Ld[0] /= Ll; Ld[1] /= Ll; Ld[2] /= Ll;
-const ghostA = clamp(bodyAlpha() / 100, 0.08, 1);
-interface DF {
-box: Box3; rect: Rect; pts: { x: number; y: number; z: number }[];
-depth: number; shade: number; back: boolean;
-}
-const out: DF[] = [];
-for (const box of rigBoxes()) {
-const a = ang[box.part] || { rx: 0, rz: 0 };
-const dy = a.dy || 0;
-const rotOnly = (v: V3): V3 => {
-let [x, y, z] = v;
-const doZ = () => { if (a.rz) { const c = Math.cos(a.rz), sn = Math.sin(a.rz); const nx = x * c - y * sn, ny = x * sn + y * c; x = nx; y = ny; } };
-const doX = () => { if (a.rx) { const c = Math.cos(a.rx), sn = Math.sin(a.rx); const ny = y * c - z * sn, nz = y * sn + z * c; y = ny; z = nz; } };
-if (box.order === 'xz') { doX(); doZ(); } else { doZ(); doX(); }
-return [x, y, z];
-};
-const limb = (p: V3): V3 => {
-if (!box.pivot || (!a.rx && !a.rz)) return [p[0], p[1] + dy, p[2]];
-const [px, py, pz] = box.pivot;
-const r = rotOnly([p[0] - px, p[1] - py, p[2] - pz]);
-return [r[0] + px, r[1] + py + dy, r[2] + pz];
-};
-for (const f of box.faces) {
-const n = rot(rotOnly(f.normal));
-const back = n[2] <= 0.0001;
-// Cape + elytra are DOUBLE SIDED - never culled, at any angle.
-if (back && !box.doubleSided) continue;
-const pts = f.corners.map(c => proj(rot(limb([c[0] + box.pos[0], c[1] + box.pos[1], c[2] + box.pos[2]]))));
-const nx = back ? -n[0] : n[0], ny = back ? -n[1] : n[1], nz = back ? -n[2] : n[2];
-const dot = Math.max(0, nx * Ld[0] + ny * Ld[1] + nz * Ld[2]);
-const depth = (pts[0].z + pts[1].z + pts[2].z + pts[3].z) / 4 - (back ? 0.004 : 0);
-out.push({ box, rect: f.rect, pts, depth, shade: 0.58 + 0.42 * dot, back });
-}
-}
-out.sort((a, b) => a.depth - b.depth);
-const sel2 = part();
-const focus = gearFocus();
-for (const f of out) {
-const [u, v, w, h] = f.rect;
-const src = SURF[f.box.src].cv;
-scratchX.setTransform(1, 0, 0, 1, 0, 0);
-scratchX.globalCompositeOperation = 'source-over';
-scratchX.globalAlpha = 1;
-scratchX.clearRect(0, 0, 64, 64);
-scratchX.imageSmoothingEnabled = false;
-scratchX.drawImage(src, u, v, w, h, 0, 0, w, h);
-scratchX.globalCompositeOperation = 'source-atop';
-scratchX.fillStyle = `rgba(4,8,18,${(1 - f.shade) * 0.45})`;
-scratchX.fillRect(0, 0, w, h);
-scratchX.globalCompositeOperation = 'source-over';
-const p0 = f.pts[0], p1 = f.pts[1], p3 = f.pts[3];
-ctx.globalAlpha = f.box.ghost ? ghostA : 1;
-ctx.setTransform((p1.x - p0.x) / w, (p1.y - p0.y) / w, (p3.x - p0.x) / h, (p3.y - p0.y) / h, p0.x, p0.y);
-ctx.drawImage(scratch, 0, 0, w, h, 0, 0, w, h);
-ctx.setTransform(1, 0, 0, 1, 0, 0);
-ctx.globalAlpha = 1;
-const isSkinHit = activeId() === 'skin' && sel2 !== 'all' && f.box.part === sel2 && f.box.layer === 'base';
-const isGearHit = activeId() === 'gear' && focus !== 'all' && !f.box.ghost && !f.back &&
-((focus === 'cape' && f.box.part === 'cape') || (focus === 'elytra' && f.box.part !== 'cape'));
-if (isSkinHit || isGearHit) {
-ctx.strokeStyle = P(); ctx.lineWidth = 1.5 * dpr;
-ctx.beginPath(); ctx.moveTo(f.pts[0].x, f.pts[0].y);
-for (let i = 1; i < 4; i++) ctx.lineTo(f.pts[i].x, f.pts[i].y);
-ctx.closePath(); ctx.stroke();
-}
-}
-(cv as any).__faces = out.filter(f => !f.back);
-};
-const hitPart = (cx2: number, cy2: number): string | null => {
-if (!pvCvEl) return null;
-const r = pvCvEl.getBoundingClientRect();
-const dpr = Math.min(window.devicePixelRatio || 1, 2);
-const x = (cx2 - r.left) * dpr, y = (cy2 - r.top) * dpr;
-const faces: any[] = (pvCvEl as any).__faces || [];
-for (let i = faces.length - 1; i >= 0; i--) {
-const f = faces[i]; if (f.box.ghost) continue;
-const p = f.pts;
-let inside = false;
-for (let a = 0, b = 3; a < 4; b = a++) {
-if ((p[a].y > y) !== (p[b].y > y) && x < ((p[b].x - p[a].x) * (y - p[a].y)) / (p[b].y - p[a].y) + p[a].x) inside = !inside;
-}
-if (inside) return f.box.part;
-}
-return null;
-};
-const onPvDown = (e: PointerEvent) => { claimScope(); pvCvEl?.setPointerCapture(e.pointerId); drag3 = true; moved3 = 0; lx = e.clientX; ly = e.clientY; };
-const onPvMove = (e: PointerEvent) => {
-if (!drag3) return;
-const dx = e.clientX - lx, dy = e.clientY - ly;
-moved3 += Math.abs(dx) + Math.abs(dy); lx = e.clientX; ly = e.clientY;
-yawT += dx * 0.011;
-pitchT = clamp(pitchT + dy * 0.011, -1.5, 1.5);
-};
-const onPvUp = (e: PointerEvent) => {
-try { pvCvEl?.releasePointerCapture(e.pointerId); } catch {}
-if (drag3 && moved3 < 5) {
-const p = hitPart(e.clientX, e.clientY);
-if (p) {
+const onPartClick3D = (p: string) => {
 if (activeId() === 'skin') setPart(cur => cur === p ? 'all' : (p as PartId));
 else {
 const region: GearFocus = p === 'cape' ? 'cape' : 'elytra';
 setGearFocus(cur => cur === region ? 'all' : region);
 }
-}
-}
-drag3 = false;
-};
-const onPvWheel = (e: WheelEvent) => { e.preventDefault(); setPvZoom(z => clamp(z * Math.exp(-e.deltaY * 0.0012), 3, 20)); };
-const setCam = (where: 'back' | 'front' | 'side' | 'top') => {
-if (where === 'back') { yawT = Math.PI; pitchT = 0.1; }
-else if (where === 'front') { yawT = 0; pitchT = 0.1; }
-else if (where === 'side') { yawT = Math.PI / 2; pitchT = 0.1; }
-else { yawT = Math.PI; pitchT = 1.05; }
-};
-const resetView = () => {
-if (activeId() === 'gear') { yawT = Math.PI; pitchT = 0.1; setPvZoom(7); }
-else { yawT = 0.5; pitchT = 0.12; setPvZoom(8); }
 };
 // ---- keyboard scope ----
 const claimScope = () => { try { (window as any).__wtHistoryScope = 'skin'; } catch {} };
@@ -1338,8 +1000,6 @@ measureRoot();
 rootRO = new ResizeObserver(measureRoot);
 if (rootRef) rootRO.observe(rootRef);
 measure();
-if (raf) cancelAnimationFrame(raf);
-raf = requestAnimationFrame(render3D);
 const onResize = () => { setWinH(window.innerHeight); measure(); };
 window.addEventListener('resize', onResize);
 const ants = setInterval(() => { if (sel() && editCvEl?.isConnected) redraw(); }, 90);
@@ -1385,7 +1045,6 @@ window.addEventListener('mousedown', onMD, true);
 window.addEventListener('mouseup', block, true);
 window.addEventListener('auxclick', block, true);
 onCleanup(() => {
-cancelAnimationFrame(raf); raf = 0;
 rootRO?.disconnect(); boardRO?.disconnect();
 clearInterval(ants);
 window.removeEventListener('resize', onResize);
@@ -1431,6 +1090,48 @@ clearTransient();
 if (sf.id === 'skin') { setLoadedSkinId(null); setSkinName(''); }
 else { setLoadedGearId(null); setGearName(''); }
 bump();
+};
+// ---- skin downloader (official Mojang first, via the shared client) ----
+const myName = () => String(
+props.currentPlayer?.apiPlayer?.username ||
+(props.currentPlayer?.name && props.currentPlayer.name !== 'New Player' ? props.currentPlayer.name : '') ||
+''
+).trim();
+const downloadSkinToBoard = async () => {
+const raw = dlName().trim();
+if (!raw || dlBusy()) return;
+setDlBusy(true); setDlNote(null);
+try {
+const bare = raw.replace(/-/g, '');
+const isUuid = /^[0-9a-fA-F]{32}$/.test(bare);
+const res = await fetchSkin(isUuid ? '' : raw, isUuid ? raw : null, false);
+if (!res) {
+setDlNote({ tone: 'err', text: 'No skin found - check the name / UUID, or Mojang could not be reached.' });
+return;
+}
+const img = new Image();
+img.onload = () => {
+if (!applyImage(img, 'skin')) {
+setDlNote({ tone: 'err', text: 'The downloaded texture is not a Minecraft skin.' });
+return;
+}
+setModel(res.slim ? 'slim' : 'classic');
+setLoadedSkinId(null);
+setSkinName(res.username || (isUuid ? bare.slice(0, 8) : raw));
+setSkinFolder('');
+setViewTab('skin');
+setPart('all');
+resetView();
+setDlNote({ tone: 'ok', text: `Loaded ${res.username || raw}'s skin from Mojang (${res.slim ? 'slim' : 'classic'} arms). Ctrl+Z restores your previous pixels.` });
+showToast(`Skin for ${res.username || raw} applied to the board.`, 'success');
+};
+img.onerror = () => setDlNote({ tone: 'err', text: 'The downloaded texture could not be read.' });
+img.src = res.canvas.toDataURL('image/png');
+} catch (e: any) {
+setDlNote({ tone: 'err', text: e?.message || 'Could not fetch that skin.' });
+} finally {
+setDlBusy(false);
+}
 };
 // ---- banner actions ----
 const addLayer = (pattern: string) => {
@@ -1752,7 +1453,7 @@ Save {saveKind() === 'gear' ? 'cape + elytra' : saveKind()}
 <div class="flex items-center gap-3 rounded-xl border border-[#1e293b] bg-[#020617] p-3">
 <Show when={saveKind() === 'banner'} fallback={
 <Show when={saveKind() === 'skin'} fallback={
-<img src={SURF.gear.cv.toDataURL('image/png')} class="w-[88px] rounded border border-[#1e293b]" style={{ 'image-rendering': 'pixelated' }} />
+<img src={(pixVer(), SURF.gear.cv.toDataURL('image/png'))} class="w-[88px] rounded border border-[#1e293b]" style={{ 'image-rendering': 'pixelated' }} />
 }>
 <HeadThumb size={48} />
 </Show>
@@ -1870,7 +1571,7 @@ class="w-full bg-[#020617] border border-[#334155] rounded-lg px-3 py-2.5 text-[
 </Show>
 {/* ---------------- HERO ---------------- */}
 <Hero
-img={viewTab() === 'banner' ? '/wynncraft/Items/Etc/PixelStudio.png' : '/wynncraft/Items/Etc/PixelStudio.png'}
+img="/wynncraft/Items/Etc/PixelStudio.png"
 title="Pixel Studio"
 sub="Paint skins, make a cape + elytra sheet and design guild banners - all saved to your profile."
 accent={P()}
@@ -1891,7 +1592,7 @@ right={
 {/* ================= PIXEL EDITORS ================= */}
 <Show when={viewTab() === 'skin' || viewTab() === 'gear'}>
 <div class="grid gap-5 items-start" style={{ 'grid-template-columns': editorCols() }}>
-{/* TOOLS */}
+{/* LEFT: TOOLS + COLOR + SKIN DOWNLOADER */}
 <div class="flex flex-col gap-5 min-w-0">
 <Panel title="Tools" icon={<Pencil size={15} />} accent={P()} delay={40} note="Your Tools">
 <div class="grid grid-cols-3 gap-1.5">
@@ -1968,8 +1669,61 @@ style={{ background: c, 'border-color': color().toLowerCase() === c ? '#ffffff' 
 </div>
 </Show>
 </Panel>
+{/* SKIN DOWNLOADER - lives under Color, compact for the narrow column */}
+<Show when={activeId() === 'skin'}>
+<Panel title="Skin Downloader" icon={<RefreshCw size={15} />} accent="#38bdf8" delay={100}
+note="Name or UUID - the real Mojang skin lands on the board">
+<div class="flex gap-1.5">
+<div class="relative flex-1 min-w-0">
+<User size={13} class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500" />
+<input type="text" placeholder="Player name or UUID…" value={dlName()}
+onInput={e => setDlName(e.currentTarget.value)}
+onKeyDown={e => { if (e.key === 'Enter') downloadSkinToBoard(); }}
+class="w-full bg-[#020617] border border-[#334155] rounded-lg pl-8 pr-2 py-2 text-[12px] font-bold text-white outline-none focus:border-sky-400" />
 </div>
-{/* BOARD */}
+<Show when={myName()}>
+<button onClick={() => setDlName(myName())}
+class="shrink-0 px-2.5 rounded-lg border border-[#334155] bg-[#020617] text-[10px] font-black uppercase tracking-widest text-slate-300 hover:text-white transition-colors"
+title={`Use ${myName()}`}>Me</button>
+</Show>
+</div>
+<button onClick={downloadSkinToBoard} disabled={dlBusy() || !dlName().trim()}
+class="w-full flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all hover:brightness-110 disabled:opacity-50"
+style={{ background: 'linear-gradient(100deg,#38bdf8,#22d3ee)', color: '#06101f' }}>
+<RefreshCw size={12} class={dlBusy() ? 'animate-spin' : ''} />
+{dlBusy() ? 'Fetching…' : 'Fetch & Apply'}
+</button>
+<Show when={dlNote()}>
+{n => (
+<div class="rounded-lg border px-2.5 py-1.5 flex items-start gap-2 text-[11px] font-semibold leading-snug"
+style={n().tone === 'ok'
+? { 'border-color': '#34d39944', background: 'rgba(16,185,129,.08)', color: '#6ee7b7' }
+: n().tone === 'warn'
+? { 'border-color': '#fbbf2444', background: 'rgba(245,158,11,.08)', color: '#fcd34d' }
+: { 'border-color': '#fb718544', background: 'rgba(244,63,94,.08)', color: '#fda4af' }}>
+<Show when={n().tone === 'ok'} fallback={<AlertTriangle size={12} class="shrink-0 mt-0.5" />}>
+<Check size={12} class="shrink-0 mt-0.5" />
+</Show>
+<span>{n().text}</span>
+</div>
+)}
+</Show>
+<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#1e293b]">
+<span class="text-[9px] font-black uppercase tracking-widest text-slate-500 mr-0.5">Or start from</span>
+<button onClick={doBlank}
+class="px-2.5 py-1.5 rounded-lg border border-[#334155] bg-[#020617] text-[10px] font-black uppercase tracking-widest text-slate-300 hover:text-white hover:border-slate-500 transition-colors">Blank</button>
+<button onClick={loadSkinTemplate}
+class="px-2.5 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-widest" style={seg(true)}
+title="Load public/skinmaker/default.png">Template</button>
+</div>
+<p class="text-[10px] text-slate-500 leading-relaxed flex items-start gap-1.5">
+<Info size={11} class="shrink-0 mt-0.5 text-slate-600" />
+<span>Mojang's official session servers only. Applying replaces the board - Ctrl+Z brings your pixels back.</span>
+</p>
+</Panel>
+</Show>
+</div>
+{/* MIDDLE: BOARD + EXPORT & SAVE directly beneath it */}
 <div class="flex flex-col gap-5 min-w-0">
 <Panel title={`${surfaceLabel()} Drawing Board`} icon={<Layers size={15} />} accent={P()} delay={60}
 note={activeId() === 'skin' ? 'Make your skin here' : 'One 64×32 sheet: cape on the left, elytra on the right'}
@@ -1980,26 +1734,6 @@ right={
 <span class="text-[9px] font-mono font-bold text-slate-500 px-1">{undoDepth()}</span>
 </div>
 }>
-<div class="flex flex-wrap gap-1.5 items-center">
-{/* 1st = Blank (the starting state) · 2nd = Template (our file) */}
-<button onClick={doBlank}
-class="px-2.5 py-1.5 rounded-lg border border-[#334155] bg-[#020617] text-[10px] font-black uppercase tracking-widest text-slate-300 hover:text-white hover:border-slate-500 transition-colors">
-Blank
-</button>
-<Show when={activeId() === 'skin'} fallback={
-<button onClick={() => { pushUndo(); loadGearTemplate(); }}
-class="px-2.5 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-widest" style={seg(true)}
-title="Load public/skinmaker/defaultcape.png">Template</button>
-}>
-<button onClick={() => { pushUndo(); loadSkinTemplate(); }}
-class="px-2.5 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-widest" style={seg(true)}
-title="Load public/skinmaker/default.png">Template</button>
-</Show>
-<div class="ml-auto flex gap-1.5">
-<button onClick={() => fileInput.click()} class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#334155] bg-[#020617] text-[10px] font-bold text-slate-300 hover:text-white transition-colors"><Upload size={11} /> Import</button>
-<button onClick={doExport} class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-[10px] font-bold text-cyan-300 hover:bg-cyan-500/25 transition-colors"><Download size={11} /> Save PNG</button>
-</div>
-</div>
 <Show when={activeId() === 'gear'}>
 <div class="grid grid-cols-2 gap-2">
 <div class="rounded-lg border px-2.5 py-1.5" style={{ 'border-color': `${inkCape()}44`, background: `${inkCape()}0f` }}>
@@ -2041,16 +1775,94 @@ B pencil · E eraser · F fill · I picker · L/D shade · S select · M mirror 
 </span>
 </p>
 </Panel>
+{/* EXPORT & SAVE - directly under the board, on BOTH editors */}
+<Panel title="Export & Save" icon={<Save size={15} />} accent="#34d399" delay={90}
+note={activeId() === 'skin' ? 'PNG for Minecraft, or keep it in your profile' : 'One 64×32 PNG for cape + elytra mods'}>
+<div class="flex items-center gap-2">
+<span class="text-[9px] font-black uppercase tracking-widest text-slate-500 shrink-0">Export size</span>
+<select value={exportScale()} onChange={e => setExportScale(Number(e.currentTarget.value))}
+class="flex-1 bg-[#020617] border border-[#334155] text-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-bold outline-none cursor-pointer">
+<option value={1}>1× native (use this in game)</option>
+<option value={4}>4× upscaled</option>
+<option value={8}>8× upscaled</option>
+</select>
 </div>
-{/* PREVIEW + CONTROLS */}
+<div class="grid grid-cols-2 gap-1.5">
+<button onClick={() => fileInput.click()}
+class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-[#334155] bg-[#020617] text-[10px] font-black uppercase tracking-widest text-slate-300 hover:text-white hover:border-slate-500 transition-colors">
+<Upload size={12} /> Import PNG
+</button>
+<button onClick={doExport}
+class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-[10px] font-black uppercase tracking-widest text-cyan-300 hover:bg-cyan-500/25 transition-colors">
+<Download size={12} /> Save PNG
+</button>
+</div>
+<Show when={activeId() === 'gear'}>
+<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#1e293b]">
+<span class="text-[9px] font-black uppercase tracking-widest text-slate-500 mr-0.5">Or start from</span>
+<button onClick={doBlank}
+class="px-2.5 py-1.5 rounded-lg border border-[#334155] bg-[#020617] text-[10px] font-black uppercase tracking-widest text-slate-300 hover:text-white hover:border-slate-500 transition-colors">Blank</button>
+<button onClick={loadGearTemplate}
+class="px-2.5 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-widest" style={seg(true)}
+title="Load public/skinmaker/defaultcape.png">Template</button>
+</div>
+</Show>
+<div class="flex items-center gap-2 rounded-lg border border-[#1e293b] bg-[#020617] px-3 py-2">
+<Show when={activeId() === 'skin'} fallback={
+<img src={(pixVer(), SURF.gear.cv.toDataURL('image/png'))} class="w-[64px] rounded border border-[#1e293b]" style={{ 'image-rendering': 'pixelated' }} />
+}>
+<HeadThumb size={40} />
+</Show>
+<div class="min-w-0 flex-1">
+<span class="text-[12px] font-bold text-white truncate block">{currentName() || `Untitled ${surfaceLabel().toLowerCase()}`}</span>
+<span class="text-[9px] font-semibold text-slate-500 uppercase tracking-widest">{currentFolder() || 'Uncategorized'}</span>
+</div>
+</div>
+<button onClick={openSave} class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-[11px] font-black uppercase tracking-widest transition-all hover:brightness-125"
+style={{ background: P(), color: '#06101f' }}>
+<Save size={14} /> {currentLoaded() ? 'Save / Update' : 'Save to Profile'}
+</button>
+<Show when={currentLoaded()}>
+<button onClick={() => { if (activeId() === 'skin') setLoadedSkinId(null); else setLoadedGearId(null); showToast('Detached - saving will create a new entry.', 'info'); }}
+class="w-full px-3 py-1.5 rounded-lg border border-[#334155] bg-[#020617] text-[10px] font-bold text-slate-400 hover:text-white transition-colors">Detach as new</button>
+</Show>
+<p class="text-[10px] text-slate-500 leading-relaxed">
+{activeId() === 'skin'
+? 'Save PNG to upload it to Minecraft.'
+: 'One 64×32 PNG holding both the cape and the elytra - exactly the format MinecraftCapes and other cape/elytra mods expect.'}
+</p>
+</Panel>
+</div>
+{/* RIGHT: PREVIEW + CONTROLS */}
 <div class="flex flex-col gap-5 min-w-0">
 <Panel title="3D Preview" icon={<User size={15} />} accent="#22d3ee" delay={100} note="Drag to orbit, click to focus">
-<div ref={el => { pvWrapEl = el; setPvReady(v => v + 1); }}
-class="relative rounded-xl border border-[#1e293b] overflow-hidden transition-colors"
+<div class="relative rounded-xl border border-[#1e293b] overflow-hidden transition-colors"
 style={{ background: previewBg() }}>
-<canvas ref={el => { pvCvEl = el; setPvReady(v => v + 1); }}
-class="block w-full cursor-grab active:cursor-grabbing touch-none"
-onPointerDown={onPvDown} onPointerMove={onPvMove} onPointerUp={onPvUp} onWheel={onPvWheel} />
+<Skin3DCanvas
+skin={() => SURF.skin.cv}
+gear={() => SURF.gear.cv}
+model={model}
+showOuter={showOuter}
+skinPose={pose}
+gearView={() => (activeId() === 'gear' ? gearView() : 'none')}
+wingPose={wingPose}
+capePose={capePose}
+ghostBody={showBody}
+bodyAlpha={bodyAlpha}
+spin={autoRotate}
+spinSpeed={spinSpeed}
+zoom={pvZoom}
+onZoom={z => setPvZoom(z)}
+lightAngle={lightAngle}
+height={activeId() === 'skin' ? 270 : 280}
+defaultYaw={activeId() === 'gear' ? Math.PI : 0.5}
+defaultPitch={activeId() === 'gear' ? 0.1 : 0.12}
+viewRequest={camReq}
+highlight={() => activeId() === 'skin' ? (part() === 'all' ? null : part()) : (gearFocus() === 'all' ? null : gearFocus())}
+accent={P()}
+onPartClick={onPartClick3D}
+onResetView={() => setPvZoom(activeId() === 'gear' ? 7 : 8)}
+/>
 <div class="absolute top-2 left-2 flex gap-1">
 <button onClick={() => setAutoRotate(v => !v)} class="p-1.5 rounded-lg border border-[#334155] bg-[#020617]/85 text-slate-300 hover:text-white transition-colors" title={autoRotate() ? 'Pause spin' : 'Auto-spin'}>
 <Show when={autoRotate()} fallback={<Play size={13} />}><Pause size={13} /></Show>
@@ -2164,42 +1976,7 @@ onInput={e => { setAutoFit(false); setManualZoom(Number(e.currentTarget.value));
 <button onClick={() => setLabelsOn(v => !v)} class="px-1 py-1.5 rounded-lg border text-[9px] font-black uppercase tracking-widest" style={seg(labelsOn())}>Map</button>
 <button onClick={() => setMirror(v => !v)} class="px-1 py-1.5 rounded-lg border text-[9px] font-black uppercase tracking-widest" style={seg(mirror())}>Mirror</button>
 </div>
-<div class="flex items-center gap-2 pt-2 border-t border-[#1e293b]">
-<span class="text-[9px] font-black uppercase tracking-widest text-slate-500 shrink-0">Export size</span>
-<select value={exportScale()} onChange={e => setExportScale(Number(e.currentTarget.value))}
-class="flex-1 bg-[#020617] border border-[#334155] text-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-bold outline-none cursor-pointer">
-<option value={1}>1× native (use this in game)</option>
-<option value={4}>4× upscaled</option>
-<option value={8}>8× upscaled</option>
-</select>
-</div>
 <button onClick={resetView} class="w-full px-2 py-1.5 rounded-lg border border-[#334155] bg-[#020617] text-[10px] font-black uppercase tracking-widest text-slate-300 hover:text-white transition-colors">Reset camera</button>
-</Panel>
-<Panel title="Save to Profile" icon={<Save size={15} />} accent="#34d399" delay={160}>
-<div class="flex items-center gap-2 rounded-lg border border-[#1e293b] bg-[#020617] px-3 py-2">
-<Show when={activeId() === 'skin'} fallback={
-<img src={SURF.gear.cv.toDataURL('image/png')} class="w-[64px] rounded border border-[#1e293b]" style={{ 'image-rendering': 'pixelated' }} />
-}>
-<HeadThumb size={40} />
-</Show>
-<div class="min-w-0 flex-1">
-<span class="text-[12px] font-bold text-white truncate block">{currentName() || `Untitled ${surfaceLabel().toLowerCase()}`}</span>
-<span class="text-[9px] font-semibold text-slate-500 uppercase tracking-widest">{currentFolder() || 'Uncategorized'}</span>
-</div>
-</div>
-<button onClick={openSave} class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-[11px] font-black uppercase tracking-widest transition-all hover:brightness-125"
-style={{ background: P(), color: '#06101f' }}>
-<Save size={14} /> {currentLoaded() ? 'Save / Update' : 'Save to Profile'}
-</button>
-<Show when={currentLoaded()}>
-<button onClick={() => { if (activeId() === 'skin') setLoadedSkinId(null); else setLoadedGearId(null); showToast('Detached - saving will create a new entry.', 'info'); }}
-class="w-full px-3 py-1.5 rounded-lg border border-[#334155] bg-[#020617] text-[10px] font-bold text-slate-400 hover:text-white transition-colors">Detach as new</button>
-</Show>
-<p class="text-[10px] text-slate-500 leading-relaxed">
-{activeId() === 'skin'
-? 'Save PNG to upload it to Minecraft.'
-: 'One 64×32 PNG holding both the cape and the elytra - exactly the format MinecraftCapes and other cape/elytra mods expect.'}
-</p>
 </Panel>
 </div>
 </div>

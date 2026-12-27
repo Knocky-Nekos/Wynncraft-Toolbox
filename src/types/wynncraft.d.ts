@@ -89,6 +89,8 @@ primaryColor: string;
 bgImage: string;
 bgBlur: number;
 style?: 'glass' | 'flat';
+/** Whole-app UI scale in percent (100 = native). Applied via webFrame zoom. */
+uiScale?: number;
 }
 export type MountSpecies = 'Horse' | 'Wyvern' | 'Adasaur';
 export interface MountStat {
@@ -145,7 +147,6 @@ encrypted: boolean;
 dashboardUrl: string;
 error?: string;
 }
-
 // ---------------------------------------------------------------------------
 // MAP MODULE (official Wynncraft API v3)
 // ---------------------------------------------------------------------------
@@ -240,8 +241,6 @@ success: boolean;
 data?: WorldEventsData;
 error?: string;
 }
-
-// LIVE PRESENCE - fetched fresh by the Map tab on every poll.
 export interface PresenceMember {
 name: string;
 rank: string;
@@ -277,7 +276,6 @@ success: boolean;
 data?: MapPresenceData;
 error?: string;
 }
-
 export interface MapBounds { minX: number; maxX: number; minZ: number; maxZ: number }
 export interface MapPin {
 id: string;
@@ -290,7 +288,6 @@ color?: string;
 at: string;
 source?: 'self' | 'shared' | 'manual';
 }
-
 export interface PlayerProfile {
 id: string;
 name: string;
@@ -370,6 +367,8 @@ authStatus: () => Promise<AuthStatus>;
 authSetToken: (token: string) => Promise<AuthStatus>;
 authLogout: () => Promise<AuthStatus>;
 authVerify: () => Promise<AuthStatus>;
+setUiScale: (factor: number) => number;
+getUiScale: () => number;
 };
 }
 }

@@ -571,8 +571,7 @@ const flat = () => (props.currentPlayer?.theme?.style || 'flat') === 'flat';
 const selected = createMemo(() => RAIDS.find(e => e.id === selectedId()) || null);
 const hue = () => (selected() ? RAID_HUE[selected()!.id] || P() : P());
 let detailRef!: HTMLDivElement;
-// The sticky header (hero) is measured live so the tab bar and the raid list
-// always park exactly below it, at any window size or wrapping state.
+let listRef!: HTMLDivElement;
 let headerRef!: HTMLDivElement;
 const [headerH, setHeaderH] = createSignal(0);
 onMount(() => {
@@ -582,9 +581,22 @@ const ro = new ResizeObserver(measure);
 if (headerRef) ro.observe(headerRef);
 onCleanup(() => ro.disconnect());
 });
-createEffect(on([selectedId, generalTab], () => {
-requestAnimationFrame(() => detailRef?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-}, { defer: true }));
+// NO SCROLL MEMORY: entering the tab, switching raids, or switching the
+// general-info sub-tabs ALWAYS jumps to the absolute very top of the page.
+const jumpToPageTop = () => {
+requestAnimationFrame(() => requestAnimationFrame(() => {
+let node: HTMLElement | null = (listRef || detailRef)?.parentElement || null;
+while (node) {
+if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = 0;
+node = node.parentElement;
+}
+window.scrollTo(0, 0);
+const se = document.scrollingElement as HTMLElement | null;
+if (se) se.scrollTop = 0;
+}));
+};
+// Non-deferred: fires on mount (tab switch) AND on every entry / sub-tab change.
+createEffect(on([selectedId, generalTab], jumpToPageTop));
 const roomGroups = createMemo(() => {
 const groups: { key: string; label: string | null; rooms: { room: Room; idx: number }[] }[] = [];
 (selected()?.rooms || []).forEach((room, idx) => {
@@ -597,7 +609,7 @@ g.rooms.push({ room, idx });
 return groups;
 });
 return (
-<div class={`w-full flex flex-col gap-4 font-sans pb-10 ${flat() ? 'raids-flat' : ''}`}>
+<div class={`w-full flex flex-col gap-4 font-sans pb-10 pt-2 ${flat() ? 'raids-flat' : ''}`}>
 <KitStyles />
 <style>{`
 .raids-flat [class*="rounded"]{border-radius:0}
@@ -605,8 +617,7 @@ return (
 .raids-flat .kit-scroll::-webkit-scrollbar-track{border-radius:0}
 .raids-flat .kit-scroll::-webkit-scrollbar-thumb{border-radius:0}
 `}</style>
-{/* STICKY HEADER - transparent wrapper (no solid block). The Hero itself is
-near-opaque (solid) so scrolling content never bleeds through. */}
+{/* STICKY HEADER */}
 <div ref={headerRef}
 class="sticky top-0 z-30 -mx-2 px-2 pt-2 pb-2">
 <Hero
@@ -634,9 +645,9 @@ title="Guild Raids add mechanics and change boss behaviour. Toggle to see the di
 }
 />
 </div>
-<div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-{/* STICKY LIST - parks below the measured header, own scrollbar */}
-<div class="xl:col-span-3 xl:sticky self-start w-full" style={{ top: (headerH() + 8) + 'px' }}>
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start pt-1">
+{/* STICKY LIST */}
+<div ref={listRef} class="xl:col-span-3 xl:sticky self-start w-full" style={{ top: (headerH() + 8) + 'px', 'scroll-margin-top': (headerH() + 12) + 'px' }}>
 <div class="rounded-2xl border overflow-hidden flex flex-col"
 style={{
 'border-color': `${P()}30`,
@@ -689,11 +700,10 @@ style={{ color: c, 'border-color': `${c}55`, background: `${c}15` }}>Lv.{e.minLe
 </div>
 </div>
 </div>
-{/* DETAIL - natural height, page scrolls */}
+{/* DETAIL */}
 <div ref={detailRef} class="xl:col-span-9 flex flex-col gap-4 min-w-0"
-style={{ 'scroll-margin-top': (headerH() + 8) + 'px' }}>
-{/* STICKY tab / meta bar - transparent wrapper; the bar itself is a
-near-opaque gradient so pills stay readable over scrolling content. */}
+style={{ 'scroll-margin-top': (headerH() + 12) + 'px' }}>
+{/* STICKY tab / meta bar */}
 <div class="sticky z-20" style={{ top: headerH() + 'px' }}>
 <Show when={selectedId() === 'general'} fallback={
 <div class="rounded-xl border px-3 py-2.5 flex flex-wrap items-center gap-2"

@@ -3,7 +3,8 @@ import { createSignal, createEffect, onMount, onCleanup, Show, For, createMemo }
 import {
 Menu, User, Users, RefreshCw, CheckCircle, Plus, Download, Upload, Image as ImageIcon, Sliders, Trash2,
 Camera, Save, FolderOpen, FolderInput, RotateCcw, AlertTriangle, X, ChevronUp,
-Cpu, Archive, ArchiveRestore, Layers, GitBranch, ShieldCheck, HardDrive, Power, Clock, TrendingUp, Palette
+Cpu, Archive, ArchiveRestore, Layers, GitBranch, ShieldCheck, HardDrive, Power, Clock, TrendingUp, Palette,
+ZoomIn, ZoomOut, Monitor
 } from 'lucide-solid';
 import { globalState, loadDatabaseIntoStore } from './store/itemStore';
 import { showToast } from './store/toastStore';
@@ -29,8 +30,8 @@ import Guild from './components/Guild';
 import WynnAccount from './components/WynnAccount';
 import SkinMaker from './components/SkinMaker';
 import WarPlanner from './components/WarPlanner';
-const APP_VERSION = '1.1.1'; // keep in sync with package.json
-const defaultTheme: Theme = { primaryColor: '#4f46e5', bgImage: '', bgBlur: 8, style: 'flat' };
+const APP_VERSION = '1.1.3'; // keep in sync with package.json
+const defaultTheme: Theme = { primaryColor: '#4f46e5', bgImage: '', bgBlur: 8, style: 'flat', uiScale: 100 };
 const splash = (pct: number, label: string) => {
 try { (window as any).wynnApi?.splashProgress?.(pct, label); } catch {}
 };
@@ -194,6 +195,23 @@ const accentText = () => readableOn(accent());
 const themeStyle = () => (currentPlayer().theme.style || 'flat') as 'glass' | 'flat';
 const flat = () => themeStyle() === 'flat';
 const scrim = () => flat() ? 'bg-black/60' : 'bg-black/60 backdrop-blur-sm';
+// ================= WHOLE-APP UI SCALE =================
+// Stored per profile as a percent. Applied through webFrame zoom so it works
+// at EVERY resolution / aspect ratio (1080p, 1440p, ultrawide, small laptops)
+// and keeps canvas pointer maths correct. Never tied to a screen size.
+const uiScale = () => {
+const raw = Number(currentPlayer().theme.uiScale ?? 100);
+const n = isFinite(raw) && raw > 0 ? raw : 100;
+return Math.min(200, Math.max(50, Math.round(n)));
+};
+const setUiScale = (pct: number) => {
+const clamped = Math.min(200, Math.max(50, Math.round(Number(pct) || 100)));
+updatePlayer({ theme: { ...currentPlayer().theme, uiScale: clamped } });
+};
+createEffect(() => {
+const factor = uiScale() / 100;
+try { (window as any).wynnApi?.setUiScale?.(factor); } catch {}
+});
 const updatePlayer = async (updates: Partial<PlayerProfile>) => {
 const updatedPlayers = players().map(p => p.id === activePlayerId() ? { ...p, ...updates } : p);
 setPlayers(updatedPlayers);
@@ -452,7 +470,6 @@ if (id === 'dashboard') return { label: 'Dashboard', icon: '/wynncraft/Items/Etc
 for (const g of NAV_GROUPS) for (const it of g.items) if (it.id === id) return it;
 return { label: id, icon: '/wynncraft/Items/Frame/square.png' };
 };
-// Compact nav item - tighter vertical rhythm so more tabs fit without scrolling.
 const navCls = (on: boolean) =>
 `w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition-all ${
 on ? (flat() ? '' : 'shadow-lg') : flat() ? 'text-slate-400 hover:bg-[#22252d] hover:text-slate-200' : 'text-slate-400 hover:bg-[#1e293b]'
@@ -658,7 +675,6 @@ style={{ background: accent(), color: accentText() }}>
 </div>
 {infoRow('Synced', dateOnly(engineInfo()?.syncedAt))}
 {infoRow('Engine files', scope() ? `${scope()!.engineFiles} (${formatBytes(scope()!.engineBytes)})` : '-', '#55ff55')}
-{infoRow('Repairs', (engineInfo()?.repaired || []).length === 0 ? 'none needed' : `${(engineInfo()?.repaired || []).length} file(s)`, (engineInfo()?.repaired || []).length === 0 ? '#55ff55' : '#ffaa00')}
 </div>
 </div>
 </div>
@@ -766,7 +782,7 @@ style={{ background: accent(), color: accentText() }}>
 </Show>
 </Panel>
 <Panel title="Full Offline Backup" icon={<Archive size={15} />} accent="#22d3ee" delay={180}
-note="Everything except profiles, in one real .zip - engine included">
+note="Everything engine related and no profiles, in one .zip archive">
 <div class="bg-[#020617]/50 border border-slate-700/70 rounded-lg p-3">
 <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">What goes in the archive</span>
 <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-2">
@@ -855,7 +871,6 @@ style={{ color: accent(), 'border-color': `${accent()}55`, background: `${accent
 </span>
 </div>
 <div class="grid grid-cols-2 gap-2">
-{/* GLASS PREVIEW - inline border-radius so the .app-flat rule cannot strip curves */}
 <button onClick={() => updatePlayer({ theme: { ...currentPlayer().theme, style: 'glass' } })}
 class="relative text-left p-2.5 border transition-all"
 style={{
@@ -879,10 +894,9 @@ style={{
 <div class="absolute left-1.5 top-5 w-9 h-4" style={{ 'border-radius': '0.375rem', background: 'rgba(255,255,255,0.20)', border: '1px solid rgba(255,255,255,0.25)' }} />
 <div class="absolute right-1.5 bottom-1.5 w-4 h-4" style={{ 'border-radius': '9999px', background: 'rgba(255,255,255,0.20)', border: '1px solid rgba(255,255,255,0.25)' }} />
 </div>
-<span class="block text-[11px] font-black text-white mt-2">Liquid Gl(ASS)</span>
+<span class="block text-[11px] font-black text-white mt-2">Liquid GL(ASS)</span>
 <span class="block text-[9px] text-slate-500 font-semibold leading-snug">Old Shitty Style - glow, blur & gradients</span>
 </button>
-{/* FLAT PREVIEW - inline border-radius:0 so it is always square */}
 <button onClick={() => updatePlayer({ theme: { ...currentPlayer().theme, style: 'flat' } })}
 class="relative text-left p-2.5 border transition-all"
 style={{
@@ -910,6 +924,43 @@ style={{
 <span class="block text-[9px] text-slate-500 font-semibold leading-snug">Sharp corners, solid & flat</span>
 </button>
 </div>
+</div>
+{/* ---- UI SCALE: whole-app zoom, resolution independent ---- */}
+<div class="bg-[#020617]/50 border border-slate-700/80 rounded-lg p-3 flex flex-col gap-2.5">
+<div class="flex items-center justify-between gap-2">
+<div class="flex flex-col">
+<span class="text-sm font-bold text-white mb-0.5 flex items-center gap-1.5"><Monitor size={14} /> UI Scale</span>
+<span class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Whole-app zoom · any screen</span>
+</div>
+<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded border"
+style={{ color: accent(), 'border-color': `${accent()}55`, background: `${accent()}14` }}>
+{uiScale()}%
+</span>
+</div>
+<div class="flex items-center gap-3">
+<button onClick={() => setUiScale(uiScale() - 5)} class="shrink-0 p-1.5 rounded border border-[#334155] bg-[#0b1120] text-slate-300 hover:text-white transition-colors" title="Smaller (-5%)"><ZoomOut size={14} /></button>
+<input type="range" min="50" max="200" step="5" value={uiScale()}
+onInput={e => setUiScale(Number(e.currentTarget.value))}
+class="w-full h-1.5 bg-slate-700 rounded appearance-none cursor-pointer accent-indigo-500" />
+<button onClick={() => setUiScale(uiScale() + 5)} class="shrink-0 p-1.5 rounded border border-[#334155] bg-[#0b1120] text-slate-300 hover:text-white transition-colors" title="Bigger (+5%)"><ZoomIn size={14} /></button>
+<button onClick={() => setUiScale(100)}
+class="shrink-0 px-2.5 py-1 rounded border border-[#334155] bg-[#0b1120] text-[10px] font-bold text-slate-300 hover:text-white transition-colors"
+title="Reset to native size">100%</button>
+</div>
+<div class="flex flex-wrap gap-1.5">
+<For each={[75, 90, 100, 110, 125, 150, 175]}>{v => (
+<button onClick={() => setUiScale(v)}
+class="px-2.5 py-1 rounded-md border text-[10px] font-black uppercase tracking-widest transition-colors"
+style={uiScale() === v
+? { 'border-color': `${accent()}88`, background: `${accent()}1f`, color: '#fff' }
+: { 'border-color': '#1e293b', background: '#020617', color: '#94a3b8' }}>
+{v}%
+</button>
+)}</For>
+</div>
+<p class="text-[10px] text-slate-500 leading-relaxed">
+Scales the <strong class="text-slate-400">entire interface</strong> like browser zoom.
+</p>
 </div>
 <div class="flex items-center justify-between bg-[#020617]/50 border border-slate-700/80 rounded-lg p-3">
 <div class="flex flex-col">
@@ -986,7 +1037,6 @@ return (
 .wt-div:hover .wt-dot{background:var(--wt-accent);transform:scale(1.3)}
 .wt-div:focus-visible .wt-div-bar{border-color:var(--wt-accent);box-shadow:0 0 0 2px var(--wt-accent-soft)}
 .wt-div:focus-visible .wt-dot{background:var(--wt-accent)}
-/* ---- FLAT SHELL: square corners, no hover-lift, square scrollbars ---- */
 .app-flat [class*="rounded"]{border-radius:0}
 .app-flat .kit-card:hover{transform:none}
 .app-flat .custom-scrollbar::-webkit-scrollbar-thumb{border-radius:0}
@@ -995,7 +1045,6 @@ return (
 .app-flat .wt-div:hover .wt-dot{transform:none}
 .app-flat .kit-range::-webkit-slider-thumb{border-radius:0}
 .app-flat .kit-range::-moz-range-thumb{border-radius:0}
-/* ---- Keep the style previews looking correct regardless of current theme ---- */
 .app-flat .style-preview-glass,
 .app-flat .style-preview-glass *{border-radius:inherit}
 `}</style>
@@ -1111,13 +1160,14 @@ Your player profiles, builds and mounts are <strong>not touched</strong>.
 </Show>
 <Show when={isMobileMenuOpen() && !splitMode()}><div class={`fixed inset-0 ${scrim()} z-40 md:hidden`} onClick={() => setIsMobileMenuOpen(false)} /></Show>
 <Show when={isProfileMenuOpen() && !splitMode()}><div class="fixed inset-0 z-40" onClick={() => setIsProfileMenuOpen(false)} /></Show>
-{/* SIDEBAR (hidden while dual view is active) - COMPACT in both styles */}
+{/* SIDEBAR (hidden while dual view is active) */}
 <Show when={!splitMode()}>
 <aside class={`fixed md:static inset-y-0 left-0 z-50 w-64 flex flex-col transition-transform duration-300 ${
 flat() ? 'bg-[#15171c] border-r border-[#2a2e38]' : 'bg-[#0f172a]/90 backdrop-blur-md border-r border-[#1e293b]/50'
 } ${isMobileMenuOpen() ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-<div class={`h-24 w-full flex items-center justify-start shrink-0 px-4 py-3 border-b ${flat() ? 'border-[#2a2e38]' : 'border-[#1e293b]/50'}`}>
-<img src="/Toolbox.png" class="w-full h-full object-contain object-left drop-shadow-md" alt="Wynncraft Toolbox" />
+{/* Logo: centred and given more room so it reads as the brand, not a stray icon */}
+<div class={`h-[104px] w-full flex items-center justify-center shrink-0 px-4 py-2 border-b ${flat() ? 'border-[#2a2e38]' : 'border-[#1e293b]/50'}`}>
+<img src="/Toolbox.png" class="w-full h-full object-contain object-center drop-shadow-md" alt="Wynncraft Toolbox" />
 </div>
 <nav class="flex-1 overflow-y-auto py-3 px-3 space-y-4 custom-scrollbar">
 <button onClick={() => { navigate('dashboard'); setIsMobileMenuOpen(false); }}
@@ -1238,7 +1288,7 @@ style={{ flex: `0 0 ${splitRatio() * 100}%` }}>
 </div>
 </div>
 </div>
-{/* DIVIDER - dark grip bar with three dots */}
+{/* DIVIDER */}
 <div
 role="separator"
 aria-orientation={stacked() ? 'horizontal' : 'vertical'}

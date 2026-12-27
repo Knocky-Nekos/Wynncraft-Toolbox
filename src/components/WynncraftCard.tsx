@@ -6,9 +6,41 @@ import {
 ELEMENTS, readAttackSpeed, readDamage, readDamageLow, readHealth, readHealthLow,
 readDefence, readDurability, readPowderSlots, readLevel, readDps
 } from '../engine/itemNormalize';
-
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-
+const LABEL_FIX: Record<string, string> = {
+gXp: 'Gathering XP Bonus',
+gXpBonus: 'Gathering XP Bonus',
+gatherXp: 'Gathering XP Bonus',
+gatherXpBonus: 'Gathering XP Bonus',
+gSpd: 'Gathering Speed',
+gSpeed: 'Gathering Speed',
+gatherSpeed: 'Gathering Speed'
+};
+// Percentage stats. Covers BOTH the Wynncraft API long keys AND the Wynnbuilder
+// engine short keys (spd / sprintReg / hprPct / ...) so crafted items - whose
+// identifications come from the engine - show the % suffix just like API items.
+const PERCENT_KEYS = new Set([
+// long / API
+'spellDamage', 'mainAttackDamage', 'damage', 'elementalDamage',
+'earthDamage', 'thunderDamage', 'waterDamage', 'fireDamage', 'airDamage',
+'elementalSpellDamage', 'elementalMainAttackDamage',
+'elementalDefence', 'earthDefence', 'thunderDefence', 'waterDefence', 'fireDefence', 'airDefence',
+'earthDefense', 'thunderDefense', 'waterDefense', 'fireDefense', 'airDefense',
+'1stSpellCost', '2ndSpellCost', '3rdSpellCost', '4thSpellCost',
+'combatExperience', 'lootBonus', 'lootQuality', 'stealing',
+'walkSpeed', 'sprint', 'sprintRegen',
+'healthRegen', 'exploding', 'reflection', 'thorns', 'healingEfficiency',
+'weakenEnemy', 'slowEnemy',
+'gXp', 'gXpBonus', 'gatherXp', 'gatherXpBonus', 'gSpd', 'gSpeed', 'gatherSpeed',
+// short / engine
+'sdPct', 'mdPct', 'damPct', 'rDamPct', 'eDamPct', 'tDamPct', 'wDamPct', 'fDamPct', 'aDamPct',
+'rSdPct', 'rMdPct', 'rDefPct', 'eDefPct', 'tDefPct', 'wDefPct', 'fDefPct', 'aDefPct',
+'spPct1', 'spPct2', 'spPct3', 'spPct4',
+'xpb', 'lb', 'lq', 'eSteal', 'hprPct', 'expd', 'ref', 'healPct',
+'spd', 'sprintReg', 'jhPct'
+]);
+const statLabel = (key: string): string => LABEL_FIX[key] || idLabel(key);
+const statSuffix = (key: string): string => PERCENT_KEYS.has(key) ? '%' : getStatSuffix(key);
 const RARITY_THEMES: Record<string, { main: string; shadow: string; tag1: string; tag2: string; border: string; req: string; grad: string }> = {
 normal: { main: 'rgb(252, 252, 252)', shadow: 'rgb(68, 68, 68)', tag1: 'rgb(252, 252, 252)', tag2: 'rgb(252, 252, 252)', border: 'normal', req: 'unique', grad: 'rgba(252, 252, 252, 0.25)' },
 unique: { main: 'rgb(252, 252, 84)', shadow: 'rgb(68, 68, 19)', tag1: 'rgb(252, 252, 72)', tag2: 'rgb(255, 240, 179)', border: 'unique', req: 'unique', grad: 'rgba(252, 252, 84, 0.25)' },
@@ -20,20 +52,16 @@ set: { main: 'rgb(85, 255, 85)', shadow: 'rgb(19, 68, 19)', tag1: 'rgb(85, 255, 
 ingredient: { main: 'rgb(85, 255, 85)', shadow: 'rgb(19, 68, 19)', tag1: 'rgb(85, 255, 85)', tag2: 'rgb(170, 255, 170)', border: 'ingredient', req: 'unique', grad: 'rgba(85, 255, 85, 0.3)' },
 crafted: { main: 'rgb(0, 170, 170)', shadow: 'rgb(0, 42, 42)', tag1: 'rgb(0, 170, 170)', tag2: 'rgb(0, 210, 210)', border: 'legendary', req: 'legendary', grad: 'rgba(0, 170, 170, 0.25)' },
 };
-
 const INGREDIENT_STAR_COLORS: Record<number, string> = {
 0: 'rgb(170, 170, 170)', 1: 'rgb(255, 170, 0)', 2: 'rgb(170, 0, 170)', 3: 'rgb(0, 170, 170)'
 };
-
 const REVERSED_IDS = new Set([
 '1stSpellCost', '2ndSpellCost', '3rdSpellCost', '4thSpellCost',
 'raw1stSpellCost', 'raw2ndSpellCost', 'raw3rdSpellCost', 'raw4thSpellCost',
 'spPct1', 'spPct2', 'spPct3', 'spPct4', 'spRaw1', 'spRaw2', 'spRaw3', 'spRaw4',
 'sprintRegenCost', 'rawSprintRegenCost'
 ]);
-
 const MAJOR_FIELDS = ['majorIds', 'majorIDs', 'majorId', 'majorID', 'majors', 'majorIdentifications'];
-
 const setLookupMap = createMemo(() => {
 const map = new Map<string, string[]>();
 const setsDb = globalState.sets || {};
@@ -47,17 +75,13 @@ map.get(itName)!.push(sName);
 }
 return map;
 });
-
 export const formatWynnText = (text: string) => formatWynnHtml(text);
-
 const labelFor = (key: string): string => {
-const raw = idLabel(key);
-return getStatSuffix(key) === '%' ? raw.replace(/\s%$/, '') : raw;
+const raw = statLabel(key);
+return statSuffix(key) === '%' ? raw.replace(/\s%$/, '') : raw;
 };
-
 const labelSize = (label: string, base = 16): number =>
 label.length > 30 ? base - 4 : label.length > 24 ? base - 3 : label.length > 18 ? base - 2 : base;
-
 const getSpeedText = (speed: string) => {
 if (!speed) return { main: '', sub: '' };
 const s = String(speed).toUpperCase().replace(/_/g, '');
@@ -71,7 +95,6 @@ if (s === 'SUPERFAST') return { main: 'Super Fast', sub: '(4.3 hits/s)' };
 const formatted = String(speed).charAt(0).toUpperCase() + String(speed).slice(1);
 return { main: formatted, sub: '' };
 };
-
 const getDpsText = (item: any) => {
 const info = readDps(item);
 if (info) {
@@ -82,7 +105,6 @@ const p = readDamage(item, 'neutral');
 if (p && (p.min !== 0 || p.max !== 0)) return p.min === p.max ? `${p.min}` : `${p.min}-${p.max}`;
 return '0';
 };
-
 const getTypeDetails = (item: any, isIngredient?: boolean) => {
 if (isIngredient) return { displayType: 'Ingredient', isWeapon: false, subType: 'ingredient', type: 'ingredient' };
 const rawSub = String(item.subType || '').toLowerCase();
@@ -98,11 +120,6 @@ displayType = displayType.split(' ').map(w => w.charAt(0).toUpperCase() + w.slic
 const isWeapon = rawType === 'weapon' || ['bow', 'spear', 'wand', 'dagger', 'relik'].includes(rawSub);
 return { displayType, isWeapon, subType: rawSub, type: rawType };
 };
-
-// SUBTYPE WINS over type. Older saved crafts stored rings / bracelets /
-// necklaces with type "armour", which used to send the card looking for
-// Armours/ring.png (missing) and fall back to the square sprite. Checking the
-// concrete subtype FIRST fixes every old save without re-saving anything.
 const getSpritePath = (subType: string, type: string, isIngredient?: boolean): string => {
 if (isIngredient) return '/wynncraft/Items/Ingredient/ingredient.png';
 const st = subType.toLowerCase();
@@ -132,7 +149,6 @@ return '/wynncraft/Items/Tomes/tome.png';
 if (t === 'charm' || st === 'charm') return '/wynncraft/Items/Charms/charm.png';
 return '/wynncraft/Items/Frame/square.png';
 };
-
 const getFramePath = (subType: string, type: string, isIngredient?: boolean): string => {
 if (isIngredient) return '/wynncraft/Items/Frame/square.png';
 const st = subType.toLowerCase();
@@ -146,7 +162,6 @@ if (t === 'accessory' || t === 'charm') return '/wynncraft/Items/Frame/sticker_6
 if (t === 'armour' || t === 'armor') return '/wynncraft/Items/Frame/shield_6.png';
 return '/wynncraft/Items/Frame/square_6.png';
 };
-
 const getIngredientTier = (item: any): number => {
 if (typeof item.tier === 'number') return item.tier;
 if (typeof item.tier === 'string') {
@@ -163,14 +178,12 @@ if (r === 'rare') return 2;
 if (r === 'unique') return 1;
 return 0;
 };
-
 const getIdentifications = (idents: any): [string, any][] => {
 if (!idents) return [];
 if (Array.isArray(idents)) return idents.map(id => [String(id), ''] as [string, any]);
 if (typeof idents === 'object') return Object.entries(idents);
 return [];
 };
-
 const getItemOnlyIds = (item: any): [string, any][] => {
 const res: [string, any][] = [];
 if (item.itemOnlyIDs) {
@@ -182,7 +195,6 @@ if (item.itemOnlyIDs.agilityRequirement) res.push(['agilityRequirement', item.it
 }
 return res;
 };
-
 const getMajorIds = (item: any): [string, any][] => {
 for (const field of MAJOR_FIELDS) {
 const m = item?.[field];
@@ -194,12 +206,10 @@ if (typeof m === 'string' && m.trim()) return [[m, '']];
 }
 return [];
 };
-
 const hasEffectiveness = (item: any): boolean => {
 if (!item.ingredientPositionModifiers) return false;
 return Object.values(item.ingredientPositionModifiers).some(v => v !== 0);
 };
-
 export default function WynncraftCard(props: { item: any; isIngredient?: boolean }) {
 return (
 <Show when={props.item}>
@@ -207,7 +217,6 @@ return (
 </Show>
 );
 }
-
 function CardInner(props: { item: any; isIngredient?: boolean }) {
 const item = () => props.item;
 const isIngredient = () => props.isIngredient;
@@ -218,9 +227,8 @@ const t = String(item().type || '').toLowerCase();
 const s = String(item().subType || '').toLowerCase();
 return t === 'tome' || s.includes('tome');
 };
-// Tomes: clean name, no "Ascended" prefix, no star garbage.
 const headerName = () => isTome()
-? String(item().cleanName || rawItemName()).replace(/[ÖŽÃ–\uFFFD]/g, '').trim()
+? String(item().cleanName || rawItemName()).replace(/[Ã–Å½Ãƒâ€“\uFFFD]/g, '').trim()
 : prettyName();
 const isAscended = () => !!item().ascended && !isTome();
 const ascensionLevel = () => Number(item().ascensionLevel || 0);
@@ -253,8 +261,16 @@ const anyDefence = () => ELEMENTS.some((el: any) => el !== 'neutral' && (readDef
 const hasBaseBlock = () => typeInfo().isWeapon
 ? (getDpsText(item()) !== '0' || !!atkSpeed() || anyDamage())
 : anyDefence();
+const isCrafted = () => rawRarity() === 'crafted' || String(item().tier || '').toLowerCase() === 'crafted';
+const isConsumableCard = () => ['potion', 'scroll', 'food'].includes(String(item().subType || '').toLowerCase());
+const junk = () => {
+if (!isCrafted() || isIngredient()) return false;
+if (item().junk) return true;
+if (isConsumableCard()) return Number(item().consumableOnlyIDs?.duration ?? 1) <= 0;
+const d = durability();
+return d !== null && d <= 0;
+};
 const baseElements = () => {
-// Tomes have no elemental affinity - never show an element badge.
 if (isTome()) return [];
 if (Array.isArray(item().elements) && item().elements.length > 0) {
 return item().elements.map((e: any) => String(e).toLowerCase());
@@ -269,7 +285,6 @@ if ((req.agility || 0) > 0) arr.push('air');
 if (arr.length === 0 && !isIngredient()) arr.push('neutral');
 return arr;
 };
-
 const renderDmg = (iconImg: string, val: { min: number; max: number } | null, low?: { min: number; max: number } | null) => {
 if (!val) return null;
 const { min, max } = val;
@@ -284,7 +299,6 @@ return (
 </div>
 );
 };
-
 const renderDef = (iconImg: string, val: number | null) => {
 if (val === null || val === undefined) return null;
 const num = Number(val);
@@ -298,7 +312,6 @@ return (
 </div>
 );
 };
-
 const renderReq = (val: number, statName: string) => {
 const reqBg = theme().req === 'normal' ? 'unique' : (theme().req || 'unique');
 return (
@@ -313,51 +326,83 @@ return (
 </div>
 );
 };
-
 const renderEffectiveness = () => {
 const mods = item().ingredientPositionModifiers;
 if (!mods) return null;
-const calc = (dirVal: number | undefined, proxVal: number | undefined) => {
-const d = dirVal || 0;
-const p = proxVal || 0;
-return d !== 0 ? d : p;
+const dir = (k: string) => Number(mods[k]) || 0;
+const touch = dir('touching');
+const notTouch = dir('notTouching');
+const aboveNear = 100 + dir('above') + touch;
+const aboveFar = 100 + dir('above') + notTouch;
+const underNear = 100 + dir('under') + touch;
+const underFar = 100 + dir('under') + notTouch;
+const leftNear = 100 + dir('left') + touch;
+const rightNear = 100 + dir('right') + touch;
+const corner = 100 + notTouch;
+const cell = (v: number) => {
+const reversed = v < 0;
+const color = reversed ? 'rgb(216, 180, 254)'
+: v > 100 ? 'rgb(131, 247, 198)'
+: v < 100 ? 'rgb(255, 176, 176)'
+: 'rgb(170, 170, 170)';
+const shadow = reversed ? 'rgb(59, 29, 74)'
+: v > 100 ? 'rgb(35, 66, 53)'
+: v < 100 ? 'rgb(68, 47, 47)'
+: 'rgb(46, 46, 46)';
+return (
+<span class="font-wynncraft" style={{ color, "text-shadow": `${shadow} 2px 2px 0px` }}>
+{Math.round(v)}%
+</span>
+);
 };
-const above1 = calc(mods.above, mods.touching);
-const above2 = calc(mods.above, mods.notTouching);
-const under1 = calc(mods.under, mods.touching);
-const under2 = calc(mods.under, mods.notTouching);
-const left1 = calc(mods.left, mods.touching);
-const right1 = calc(mods.right, mods.touching);
-const nt = mods.notTouching || 0;
-const formatMod = (val: number) => {
-if (val === 0) return <span class="font-wynncraft" style={{ color: '#AAAAAA' }}>0%</span>;
-if (val > 0) return <span class="font-wynncraft" style={{ color: 'rgb(131, 247, 198)' }}>+{val}%</span>;
-return <span class="font-wynncraft" style={{ color: 'rgb(255, 176, 176)' }}>{val}%</span>;
-};
+const rawMods = ([
+['Left', dir('left')], ['Right', dir('right')],
+['Above', dir('above')], ['Under', dir('under')],
+['Touching', touch], ['Not touching', notTouch]
+] as [string, number][]).filter(([, v]) => v !== 0);
 return (
 <div class="mt-[6px] flex flex-col w-full">
 <div class="font-five" style={{ "background-color": theme().tag1, "color": "#000", padding: "2px 5px", "border-radius": "1px", "width": "fit-content", "font-size": "10px", "text-transform": "uppercase", "margin-bottom": "4px" }}>
 Effectiveness
 </div>
 <p class="font-wynncraft" style={{ color: "rgb(174, 174, 174)", "text-shadow": "rgb(46, 46, 46) 2px 2px 0px", "font-size": "15px", "line-height": "1.3" }}>
-Grants an effectiveness multiplier to nearby ingredients when used in a Crafted Item recipe
+Effectiveness given to an ingredient placed at each position around this one. 100% is unchanged.
 </p>
 <div class="relative w-[214px] h-[99px] mx-auto mt-4 mb-2">
 <img src="/wynncraft/Items/Ingredient/effectiveness.webp" decoding="async" class="absolute inset-0 w-full h-full object-fill" style={{ "image-rendering": "pixelated" }} />
 <div class="absolute inset-0 grid grid-cols-3 grid-rows-5 text-center items-center font-bold" style={{ "font-size": "14px", "text-shadow": "rgb(46, 46, 46) 2px 2px 0px", padding: "4px" }}>
-<div>{formatMod(nt)}</div><div>{formatMod(above2)}</div><div>{formatMod(nt)}</div>
-<div>{formatMod(nt)}</div><div>{formatMod(above1)}</div><div>{formatMod(nt)}</div>
-<div>{formatMod(left1)}</div>
+<div>{cell(corner)}</div><div>{cell(aboveFar)}</div><div>{cell(corner)}</div>
+<div>{cell(corner)}</div><div>{cell(aboveNear)}</div><div>{cell(corner)}</div>
+<div>{cell(leftNear)}</div>
 <div></div>
-<div>{formatMod(right1)}</div>
-<div>{formatMod(nt)}</div><div>{formatMod(under1)}</div><div>{formatMod(nt)}</div>
-<div>{formatMod(nt)}</div><div>{formatMod(under2)}</div><div>{formatMod(nt)}</div>
+<div>{cell(rightNear)}</div>
+<div>{cell(corner)}</div><div>{cell(underNear)}</div><div>{cell(corner)}</div>
+<div>{cell(corner)}</div><div>{cell(underFar)}</div><div>{cell(corner)}</div>
 </div>
 </div>
+<div class="flex flex-wrap justify-center gap-x-[10px] gap-y-[2px] mb-[6px]" style={{ "font-size": "11px" }}>
+<span class="font-wynncraft" style={{ color: 'rgb(170,170,170)', "text-shadow": "rgb(46,46,46) 2px 2px 0px" }}>Unaffected</span>
+<span class="font-wynncraft" style={{ color: 'rgb(131,247,198)', "text-shadow": "rgb(35,66,53) 2px 2px 0px" }}>Amplified</span>
+<span class="font-wynncraft" style={{ color: 'rgb(255,176,176)', "text-shadow": "rgb(68,47,47) 2px 2px 0px" }}>Weakened</span>
+<span class="font-wynncraft" style={{ color: 'rgb(216,180,254)', "text-shadow": "rgb(59,29,74) 2px 2px 0px" }}>Reversed</span>
+</div>
+<Show when={rawMods.length > 0}>
+<div class="flex flex-col gap-y-[2px]">
+<For each={rawMods}>{([label, v]) => (
+<div class="flex flex-row justify-between items-center w-full gap-[8px]">
+<span class="font-wynncraft" style={{ color: "rgb(252, 252, 252)", "text-shadow": "rgb(68, 68, 68) 2px 2px 0px", "font-size": "14px" }}>
+{label}
+</span>
+<span class="font-wynncraft" style={{ color: v > 0 ? 'rgb(131, 247, 198)' : 'rgb(255, 176, 176)', "text-shadow": `${v > 0 ? 'rgb(35, 66, 53)' : 'rgb(68, 47, 47)'} 2px 2px 0px`, "font-size": "14px" }}>
+{v > 0 ? '+' : ''}{v}%
+</span>
+</div>
+)}</For>
+</div>
+</Show>
 </div>
 );
 };
-
 const hasStatsReqs = () => {
 const req = item().requirements;
 if (!req) return false;
@@ -368,11 +413,9 @@ return (req.strength || 0) > 0 ||
 (req.defence || 0) > 0 ||
 (req.agility || 0) > 0;
 };
-
 const divider = () => (
 <div class="mx-auto w-[240px] h-[12px] flex justify-center my-[8px]" style={{ "-webkit-mask-image": "url('/wynncraft/Items/line.webp')", "-webkit-mask-size": "contain", "-webkit-mask-repeat": "no-repeat", "-webkit-mask-position": "center", "background-color": theme().tag1 }}></div>
 );
-
 return (
 <div
 class="relative flex flex-col shadow-2xl h-fit font-wynncraft"
@@ -384,13 +427,12 @@ style={{
 <div class="absolute z-0" style={{ "top": "8px", "bottom": "3px", "left": "10px", "right": "10px", "background": `linear-gradient(180deg, #050404 0%, ${theme().grad} 100%)`, "border-radius": "4px" }} />
 <div class="absolute inset-0 z-10 pointer-events-none" style={{ "border-style": "solid", "border-width": "53px 22px", "border-image": `url('/wynncraft/Items/Border/${theme().border === 'normal' ? 'unique' : theme().border}.webp') 25 10 / 53px 22px / 0px stretch`, "image-rendering": "pixelated" }} />
 <div class="relative z-20 flex flex-col px-[28px] pt-[32px] pb-[46px] h-full w-full">
-
 {/* HEADER */}
 <div class="flex flex-row gap-[10px] mb-[12px] items-center">
 <div class="relative min-w-[72px] mr-[6px] h-[72px]">
 <img src={getFramePath(typeInfo().subType, typeInfo().type, isIngredient())} decoding="async" class="absolute inset-0 w-[72px] h-[72px]" style={{ "image-rendering": "pixelated", transform: "scale(1.2)" }} />
 <div class="absolute top-0 left-0 w-[72px] h-[72px] flex flex-col justify-center items-center">
-<img src={getSpritePath(typeInfo().subType, typeInfo().type, isIngredient())} decoding="async" class="w-[42px] h-[42px]" style={{ "image-rendering": "pixelated" }} onError={(e) => e.currentTarget.src = '/wynncraft/Items/Frame/square.png'} />
+<img src={getSpritePath(typeInfo().subType, typeInfo().type, isIngredient())} decoding="async" class="w-[42px] h-[42px]" style={{ "image-rendering": "pixelated" }} onError={(e) => (e.currentTarget.src = '/wynncraft/Items/Frame/square.png')} />
 </div>
 </div>
 <div class="flex flex-col justify-center min-w-0 flex-1">
@@ -398,6 +440,11 @@ style={{
 {headerName()}
 </span>
 <div class="flex flex-row flex-wrap gap-[5px] uppercase font-bold font-five" style={{ "font-size": "10px", "line-height": "14px" }}>
+<Show when={junk()}>
+<div style={{ "background-color": "rgb(244, 63, 94)", "color": "#fff", padding: "2px 5px", "border-radius": "1px", "box-shadow": "0 0 8px rgba(244,63,94,0.6)" }}>
+JUNK · UNUSABLE
+</div>
+</Show>
 <Show when={isAscended()}>
 <div style={{ "background-color": "rgb(255, 170, 0)", "color": "#000", padding: "2px 5px", "border-radius": "1px", "box-shadow": "0 0 8px rgba(255,170,0,0.5)" }}>
 {ascensionTag()}
@@ -415,7 +462,7 @@ style={{
 {typeInfo().displayType}
 </div>
 <Show when={isUntradable()}>
-<div style={{ "background-color": "rgb(255, 80, 110)", padding: "2px 5px", "border-radius": "1px", "display": "flex", "align-items": "center", "justify-content": "center" }}>
+<div style={{ "background-color": "rgb(255, 80, 110)", padding: "2px 5px", "border-radius": "1px", display: "flex", "align-items": "center", "justify-content": "center" }}>
 <img src="/wynncraft/Items/untradable.png" decoding="async" style={{ "height": "10px", "width": "10px", "image-rendering": "pixelated" }} />
 </div>
 </Show>
@@ -429,7 +476,14 @@ style={{
 </Show>
 </div>
 </div>
-
+{/* JUNK WARNING STRIP */}
+<Show when={junk()}>
+<div class="mb-[10px] px-[10px] py-[8px]" style={{ background: 'rgba(244,63,94,.14)', border: '1px solid rgba(244,63,94,.55)', 'border-radius': '3px' }}>
+<span class="font-wynncraft" style={{ color: 'rgb(255,176,176)', 'text-shadow': 'rgb(68,47,47) 2px 2px 0px', 'font-size': '14px', 'line-height': '1.3' }}>
+This craft has 0 {isConsumableCard() ? 'duration' : 'durability'} and cannot be used.
+</span>
+</div>
+</Show>
 {/* INGREDIENT BODY */}
 <Show when={isIngredient()}>
 <div class="mt-[6px] flex flex-col flex-1 h-fit">
@@ -465,7 +519,7 @@ return (
 <For each={getItemOnlyIds(item())}>
 {([key, val]: [string, any]) => {
 const displayVal = Number(val);
-const label = idLabel(key);
+const label = statLabel(key);
 const isReversed = REVERSED_IDS.has(key);
 let color = 'rgb(252, 252, 252)';
 let shadow = 'rgb(68, 68, 68)';
@@ -490,7 +544,6 @@ return (
 );
 }}
 </For>
-{/* DURATION + CHARGES: two labelled rows, each shown when it exists. */}
 <Show when={item().consumableOnlyIDs && (item().consumableOnlyIDs.duration !== 0 || item().consumableOnlyIDs.charges !== 0)}>
 <Show when={getItemOnlyIds(item()).length > 0 || durability() !== null}>
 {divider()}
@@ -517,7 +570,6 @@ return (
 </Show>
 </div>
 </Show>
-
 {/* GEAR / TOME BODY */}
 <Show when={!isIngredient()}>
 <div class="mt-[6px] flex flex-col flex-1 h-fit">
@@ -584,17 +636,17 @@ return (
 <span class="ml-auto font-wynncraft" style={{ color: theme().tag2, "text-shadow": `${theme().shadow} 2px 2px 0px`, "font-size": "16px" }}>{level()}</span>
 </div>
 </Show>
-<Show when={item().rarity === 'crafted' || item().tier === 'Crafted'}>
+<Show when={isCrafted()}>
 <Show when={durability() !== null}>
 <div class="flex items-center gap-[8px] mb-[6px]">
 <span class="font-wynncraft" style={{ color: "rgb(252, 252, 252)", "text-shadow": "rgb(68, 68, 68) 2px 2px 0px", "font-size": "16px" }}>Durability</span>
-<span class="ml-auto font-wynncraft" style={{ color: theme().tag2, "text-shadow": `${theme().shadow} 2px 2px 0px`, "font-size": "16px" }}>{Math.max(1, Math.floor(durability() || 0))}</span>
+<span class="ml-auto font-wynncraft" style={{ color: (durability() || 0) <= 0 ? 'rgb(255, 120, 120)' : theme().tag2, "text-shadow": `${(durability() || 0) <= 0 ? 'rgb(68,47,47)' : theme().shadow} 2px 2px 0px`, "font-size": "16px" }}>{Math.max(0, Math.floor(durability() || 0))}</span>
 </div>
 </Show>
 <Show when={item().consumableOnlyIDs && item().consumableOnlyIDs.duration !== undefined}>
 <div class="flex items-center gap-[8px] mb-[6px]">
 <span class="font-wynncraft" style={{ color: "rgb(252, 252, 252)", "text-shadow": "rgb(68, 68, 68) 2px 2px 0px", "font-size": "16px" }}>Duration</span>
-<span class="ml-auto font-wynncraft" style={{ color: theme().tag2, "text-shadow": `${theme().shadow} 2px 2px 0px`, "font-size": "16px" }}>{item().consumableOnlyIDs.duration} s.</span>
+<span class="ml-auto font-wynncraft" style={{ color: Number(item().consumableOnlyIDs.duration) <= 0 ? 'rgb(255, 120, 120)' : theme().tag2, "text-shadow": `${Number(item().consumableOnlyIDs.duration) <= 0 ? 'rgb(68,47,47)' : theme().shadow} 2px 2px 0px`, "font-size": "16px" }}>{Math.max(0, Number(item().consumableOnlyIDs.duration) || 0)} s.</span>
 </div>
 </Show>
 <Show when={item().consumableOnlyIDs && item().consumableOnlyIDs.charges !== undefined}>
@@ -614,7 +666,6 @@ return (
 </Show>
 </div>
 </Show>
-
 {/* IDENTIFICATIONS */}
 <Show when={item().identifications && Object.keys(item().identifications).length > 0}>
 <div class="flex flex-col w-full flex-1 gap-y-[4px]">
@@ -623,7 +674,7 @@ return (
 let valStr = "";
 let prefix = "";
 let checkVal = 0;
-const suffix = getStatSuffix(key);
+const suffix = statSuffix(key);
 if (val !== null && typeof val === 'object') {
 if (val.max !== undefined && val.min !== undefined) {
 if (val.min === val.max) {
@@ -673,7 +724,6 @@ return (
 <Show when={isIngredient() && hasEffectiveness(item())}>
 {renderEffectiveness()}
 </Show>
-
 {/* POWDER SLOTS & MAJOR IDS */}
 <Show when={!isIngredient() && (powderSlots() || getMajorIds(item()).length > 0)}>
 <div class="pt-[16px] mt-auto">

@@ -11,7 +11,7 @@ ClipboardPaste, Share2, Target, Bug
 import { showToast } from '../store/toastStore';
 import { KitStyles } from './Kit';
 import { WOODCUTTING, MINING, FARMING, FISHING, type Mat } from './Materials';
-
+import { fetchHeadImage } from '../engine/mojangSkinClient';
 // ---------------------------------------------------------------------------
 // TYPES
 // ---------------------------------------------------------------------------
@@ -67,7 +67,6 @@ computed: [number, number]; truth: [number, number] | null;
 }
 type RailTab = 'layers' | 'players' | 'wars';
 type WarSort = 'name' | 'guild' | 'held' | 'defences';
-
 // ---------------------------------------------------------------------------
 // PALETTE
 // ---------------------------------------------------------------------------
@@ -119,7 +118,6 @@ const h = Math.floor(m / 60);
 if (h < 24) return `${h}h ago`;
 return `${Math.floor(h / 24)}d ago`;
 };
-
 // ---------------------------------------------------------------------------
 // REQUEST BUDGET + CANCELLATION
 // ---------------------------------------------------------------------------
@@ -138,7 +136,6 @@ const arr = (buckets[b] || []).filter(t => now - t < 60000);
 return Math.max(0, (BUCKET_CAP[b] || 30) - arr.length);
 };
 const budgetOk = (b: string) => budgetLeft(b) > 0;
-
 async function apiGet(path: string, bucket: string, ms = 14000): Promise<any> {
 if (disposed) throw new Error('disposed');
 if (!budgetOk(bucket)) throw new Error('rate budget reached - wait a moment');
@@ -156,7 +153,6 @@ inflight.delete(ctrl);
 }
 }
 const abortAll = () => { for (const c of inflight) { try { c.abort(); } catch {} } inflight.clear(); };
-
 // ---------------------------------------------------------------------------
 // POSITION CODES
 // ---------------------------------------------------------------------------
@@ -175,9 +171,8 @@ if (!d?.n || !isFinite(x) || !isFinite(z)) return null;
 return { n: String(d.n), x: Math.round(x), z: Math.round(z), t: String(d.t || new Date().toISOString()) };
 } catch { return null; }
 };
-
 // ---------------------------------------------------------------------------
-// PLAYER HEADS
+// PLAYER HEADS - cut locally from the official Mojang skin. No mirrors.
 // ---------------------------------------------------------------------------
 const LOCAL_HEAD = '/wynncraft/mapicons/player_head.png';
 const headCache = new Map<string, HTMLImageElement | null>();
@@ -188,34 +183,13 @@ const key = headKey(name, uuid);
 if (!key) return Promise.resolve(null);
 if (headCache.has(key)) return Promise.resolve(headCache.get(key)!);
 if (headPending.has(key)) return headPending.get(key)!;
-const bare = String(uuid || '').replace(/-/g, '');
-const cands = [
-bare ? `https://mc-heads.net/avatar/${bare}/64` : `https://mc-heads.net/avatar/${encodeURIComponent(name)}/64`,
-uuid ? `https://crafatar.com/avatars/${uuid}?size=64&overlay` : '',
-`https://minotar.net/helm/${encodeURIComponent(name)}/64`,
-LOCAL_HEAD
-].filter(Boolean);
-const p = new Promise<HTMLImageElement | null>(resolve => {
-let i = 0;
-const attempt = () => {
-if (i >= cands.length) { headCache.set(key, null); resolve(null); return; }
-const url = cands[i];
-const img = new Image();
-if (!url.startsWith('/')) img.crossOrigin = 'anonymous';
-img.decoding = 'async';
-img.onload = () => {
-if ((img.naturalWidth || 0) < 2) { i++; attempt(); return; }
-headCache.set(key, img); resolve(img);
-};
-img.onerror = () => { i++; attempt(); };
-img.src = url;
-};
-attempt();
+const p = fetchHeadImage(name, uuid).then(img => {
+headCache.set(key, img);
+return img;
 });
 headPending.set(key, p);
 return p;
 }
-
 // ---------------------------------------------------------------------------
 // ICONS + POI CLASSIFICATION
 // ---------------------------------------------------------------------------
@@ -234,7 +208,6 @@ const ICON_FILES = [
 ];
 const iconImg = new Map<string, HTMLImageElement>();
 const iconUrl = (n: string) => ICON_DIR + n + '.png';
-
 type PoiKind = 'npc' | 'quest' | 'miniquest' | 'gathering' | 'cave' | 'dungeon' | 'lootrun' | 'landmark';
 const KIND_LABEL: Record<PoiKind, string> = {
 npc: 'NPC', quest: 'Quests', miniquest: 'Mini-quests', gathering: 'Gathering nodes',
@@ -311,7 +284,6 @@ put(['Diamond'], 'diamond', 'landmark');
 put(['Fireball'], 'fireball', 'landmark');
 put(['Pointer'], 'pointer', 'landmark');
 put(['Player_Head', 'PlayerHead'], 'player_head', 'landmark');
-
 const byName = (name: string): { file: string; kind: PoiKind } | null => {
 const n = String(name || '').toLowerCase();
 if (!n) return null;
@@ -369,7 +341,6 @@ if (named) return named;
 for (const key of Object.keys(ALIAS)) if (key.length > 4 && k.includes(key)) return ALIAS[key];
 return { file: 'pointer', kind: 'npc' };
 };
-
 // ---------------------------------------------------------------------------
 // REGIONS
 // ---------------------------------------------------------------------------
@@ -412,7 +383,8 @@ x1: r.world.x1 + r.dx, z1: r.world.z1 + r.dz, x2: r.world.x2 + r.dx, z2: r.world
 });
 const inRect = (b: Rect, x: number, z: number) =>
 x >= b.x1 && x <= b.x2 + 1 && z >= b.z1 && z <= b.z2 + 1;
-
+const LIGHT_Y_MIN = 96;
+const LIGHT_MARGIN = 256;
 // ---------------------------------------------------------------------------
 // CURATED POINTS
 // ---------------------------------------------------------------------------
@@ -432,6 +404,10 @@ const CAMP_POINTS = [
 { name: 'Silent Expanse Expedition', x: 991, z: -781, level: 101 },
 { name: 'The Fruma Foray (West)', x: -2021, z: -775, level: 110 },
 { name: 'The Fruma Foray (East)', x: -1294, z: -1146, level: 115 }
+];
+const REALM_POINTS: { name: string; x: number; y: number; z: number; kind: PoiKind; file: string; sub: string }[] = [
+{ name: "Aldorei's Secret Part II", x: -872, y: 150, z: -6088, kind: 'quest', file: 'star', sub: 'Realm of Light · Quest' },
+{ name: 'The Realm of Light', x: -871, y: 108, z: -6142, kind: 'quest', file: 'star', sub: 'Realm of Light · Quest' }
 ];
 const GATHER_SOURCES: { mats: Mat[]; file: string; label: string }[] = [
 { mats: WOODCUTTING, file: 'woodcutting', label: 'Woodcutting' },
@@ -459,7 +435,6 @@ out.push({ name: String(name), uuid: m?.uuid || null, rank: tier.label, rankKey:
 }
 return out;
 };
-
 // ---------------------------------------------------------------------------
 // COMPONENT
 // ---------------------------------------------------------------------------
@@ -471,7 +446,6 @@ setActiveTab: (tab: string) => void;
 }) {
 const P = () => props.primaryColor || '#4f46e5';
 const flat = () => (props.currentPlayer?.theme?.style || 'flat') === 'flat';
-
 // ---- persisted ----
 const pins = createMemo<Pin[]>(() => Array.isArray(props.currentPlayer?.mapPins) ? props.currentPlayer.mapPins : []);
 const trackedFriends = createMemo<string[]>(() => Array.isArray(props.currentPlayer?.mapFriends) ? props.currentPlayer.mapFriends : []);
@@ -484,14 +458,12 @@ clearTimeout(saveTimer);
 if (now) { props.saveProfile(patch); return; }
 saveTimer = setTimeout(() => props.saveProfile(patch), 700);
 };
-
 // ---- activity gate ----
 const [docVisible, setDocVisible] = createSignal(typeof document === 'undefined' ? true : document.visibilityState === 'visible');
 const [inView, setInView] = createSignal(true);
 const [pollOn, setPollOn] = createSignal(stored().pollOn !== false);
 const active = () => pollOn() && docVisible() && inView();
 const pauseReason = () => !pollOn() ? 'switched off' : !docVisible() ? 'app in background' : !inView() ? 'map off screen' : '';
-
 // ---- auth / assets ----
 const [auth, setAuth] = createSignal<any>(null);
 const authed = () => !!auth()?.hasToken;
@@ -501,7 +473,6 @@ const [iconsReady, setIconsReady] = createSignal(0);
 const [headsReady, setHeadsReady] = createSignal(0);
 const [missingIcons, setMissingIcons] = createSignal(0);
 const bumpHeads = () => setHeadsReady(v => v + 1);
-
 // ---- viewport ----
 const [scale, setScale] = createSignal(0.12);
 const [offset, setOffset] = createSignal({ x: 0, y: 0 });
@@ -509,7 +480,6 @@ const [hostSize, setHostSize] = createSignal({ w: 900, h: 560 });
 const [rootW, setRootW] = createSignal(1300);
 const side = () => rootW() >= 1080;
 const mapH = () => clamp(Math.round((typeof window !== 'undefined' ? window.innerHeight : 900) * 0.66), 430, 820);
-
 // ---- regions ----
 const [regionOn, setRegionOn] = createSignal<Record<string, boolean>>(
 Object.fromEntries(REGIONS.map(r => [r.id, (stored().regions?.[r.id] ?? r.on)]))
@@ -524,8 +494,18 @@ x1: Math.min(...rects.map(r => r.x1)), z1: Math.min(...rects.map(r => r.z1)),
 x2: Math.max(...rects.map(r => r.x2)), z2: Math.max(...rects.map(r => r.z2))
 };
 });
-const activeRegionAt = (x: number, z: number): RegionDef | null => {
+const activeRegionAt = (x: number, z: number, y?: number): RegionDef | null => {
 const list = activeRegions();
+const light = list.find(r => r.id === 'light');
+if (light) {
+const b = light.world;
+const inExpanded = x >= b.x1 - LIGHT_MARGIN && x <= b.x2 + LIGHT_MARGIN &&
+z >= b.z1 - LIGHT_MARGIN && z <= b.z2 + LIGHT_MARGIN;
+if (inExpanded) {
+if (y !== undefined) { if (y >= LIGHT_Y_MIN) return light; }
+else if (z < MAIN_BOUNDS.z1) return light;
+}
+}
 for (const r of list) if (r.id !== 'main' && inRect(r.world, x, z)) return r;
 for (const r of list) if (r.id === 'main' && inRect(r.world, x, z)) return r;
 return null;
@@ -533,7 +513,6 @@ return null;
 const projWith = (r: RegionDef, x: number, z: number) => ({
 x: (x + r.dx) * scale() + offset().x, y: (z + r.dz) * scale() + offset().y
 });
-
 // ---- layers ----
 const [showTerr, setShowTerr] = createSignal(stored().territories !== false);
 const [ownOnly, setOwnOnly] = createSignal(!!stored().ownOnly);
@@ -572,7 +551,6 @@ poi: poiOn(), pollOn: pollOn(), allWorlds: allWorlds()
 }
 });
 });
-
 // ---- data ----
 const [terr, setTerr] = createSignal<Terr[]>([]);
 const [terrAt, setTerrAt] = createSignal<string | null>(null);
@@ -602,9 +580,7 @@ let lastSeenSig = '';
 let lastSeenSavedAt = 0;
 let lastFriendSig = '';
 let lastGuildSig = '';
-
 const refreshing = () => presenceBusy() || liveBusy();
-
 const boundGuild = () => String(
 props.currentPlayer?.apiGuild?.name || props.currentPlayer?.apiPlayer?.main?.guild?.name || ''
 );
@@ -622,7 +598,6 @@ return props.currentPlayer?.apiPlayer?.main?.server || null;
 const myMember = createMemo(() => members().find(m => m.name.toLowerCase() === myName().toLowerCase()) || null);
 const pinnedOf = (name: string) => pinnedMap()[String(name).toLowerCase()] || null;
 const seenOf = (name: string): Seen | null => seenMap()[String(name).toLowerCase()] || null;
-
 const liveByName = createMemo(() => {
 const map = new Map<string, Live>();
 for (const p of live()) map.set(p.name.toLowerCase(), p);
@@ -630,8 +605,6 @@ const s = me(); if (s) map.set(s.name.toLowerCase(), s);
 return map;
 });
 const posOf = (name: string): Live | null => liveByName().get(String(name).toLowerCase()) || null;
-
-// live > pinned > seen
 const coordOf = (name: string): Coord | null => {
 const l = posOf(name);
 if (l) return { x: l.x, y: l.y, z: l.z, server: l.server, at: liveAt() || new Date().toISOString(), kind: 'live' };
@@ -641,7 +614,6 @@ const s = seenOf(name);
 if (s) return { x: s.x, y: s.y, z: s.z, server: s.server, at: s.at, kind: 'seen' };
 return null;
 };
-
 const onlineMembers = createMemo(() => members().filter(m => m.online));
 const sameWorldCount = createMemo(() => {
 const w = myWorld();
@@ -650,7 +622,6 @@ return onlineMembers().filter(m => m.server === w).length;
 });
 const onlineTotal = () => onlineMembers().length + friends().filter(f => f.online).length;
 const pinnedCount = createMemo(() => Object.keys(pinnedMap()).length);
-
 const plots = createMemo<Plot[]>(() => {
 if (!showLive()) return [];
 const out: Plot[] = [];
@@ -690,7 +661,6 @@ return out;
 const plottedCount = createMemo(() => plots().length);
 const exactCount = createMemo(() => plots().filter(p => p.kind === 'live').length);
 const offMapCount = createMemo(() => plots().filter(p => !activeRegionAt(p.x, p.z)).length);
-
 // ---- POIs ----
 const gatheringNodes = createMemo(() => {
 const map = new Map<string, { x: number; z: number; names: string[]; file: string; label: string; level: string; place: string; mobs: string }>();
@@ -708,14 +678,14 @@ map.set(key, { x: p.x, z: p.z, names: [mat.name], file: src.file, label: src.lab
 }
 return Array.from(map.values());
 });
-interface Poi { x: number; z: number; name: string; file: string; kind: PoiKind; sub: string }
+interface Poi { x: number; z: number; y?: number; name: string; file: string; kind: PoiKind; sub: string }
 const poiList = createMemo<Poi[]>(() => {
 const on = poiOn();
 const out: Poi[] = [];
 for (const m of markers()) {
 const meta = resolvePoi(m.icon, m.name);
 if (!on[meta.kind]) continue;
-out.push({ x: m.x, z: m.z, name: m.name, file: meta.file, kind: meta.kind, sub: `${KIND_LABEL[meta.kind]} · Y ${m.y}` });
+out.push({ x: m.x, z: m.z, y: m.y, name: m.name, file: meta.file, kind: meta.kind, sub: `${KIND_LABEL[meta.kind]} · Y ${m.y}` });
 }
 if (on.gathering) for (const g of gatheringNodes())
 out.push({ x: g.x, z: g.z, name: g.names.join(' / '), file: g.file, kind: 'gathering',
@@ -724,6 +694,13 @@ if (on.dungeon) for (const r of RAID_POINTS)
 out.push({ x: r.x, z: r.z, name: r.name, file: 'raid_entrance', kind: 'dungeon', sub: `Raid · Lv. ${r.level}+` });
 if (on.lootrun) for (const c of CAMP_POINTS)
 out.push({ x: c.x, z: c.z, name: c.name, file: 'lootrun_camp', kind: 'lootrun', sub: `Lootrun camp · Lv. ${c.level}+` });
+// Realm of Light curated markers obey the SAME toggles as everything else.
+const seen = new Set(out.map(p => p.name.toLowerCase()));
+for (const r of REALM_POINTS) {
+if (!on[r.kind]) continue;
+if (seen.has(r.name.toLowerCase())) continue;
+out.push({ x: r.x, z: r.z, y: r.y, name: r.name, file: r.file, kind: r.kind, sub: r.sub });
+}
 return out;
 });
 const kindCounts = createMemo(() => {
@@ -732,6 +709,7 @@ for (const m of markers()) { const k = resolvePoi(m.icon, m.name).kind; out[k] =
 out.gathering = (out.gathering || 0) + gatheringNodes().length;
 out.dungeon = (out.dungeon || 0) + RAID_POINTS.length;
 out.lootrun = (out.lootrun || 0) + CAMP_POINTS.length;
+for (const r of REALM_POINTS) out[r.kind] = (out[r.kind] || 0) + 1;
 return out;
 });
 const activeEvents = createMemo(() => events().filter(e => e.points.length > 0));
@@ -739,7 +717,6 @@ const myTerr = createMemo(() => {
 const g = guildName().toLowerCase();
 return g ? terr().filter(t => t.guild.toLowerCase() === g) : [];
 });
-
 // ---- ui ----
 const [railTab, setRailTab] = createSignal<RailTab>('players');
 const [query, setQuery] = createSignal('');
@@ -764,7 +741,6 @@ const [probeOn, setProbeOn] = createSignal(false);
 const [probePick, setProbePick] = createSignal(false);
 const [samples, setSamples] = createSignal<ProbeSample[]>([]);
 const [probeCopied, setProbeCopied] = createSignal(false);
-
 // ---------------------------------------------------------------------------
 // CAMERA
 // ---------------------------------------------------------------------------
@@ -776,7 +752,6 @@ let baseKey = '';
 let dirty = true;
 let raf = 0;
 const mark = () => { dirty = true; baseKey = ''; };
-
 const fitView = () => {
 const { w, h } = hostSize();
 const b = layoutBounds();
@@ -788,8 +763,8 @@ setOffset({ x: (w - bw * s) / 2 - b.x1 * s, y: (h - bh * s) / 2 - b.z1 * s });
 });
 mark();
 };
-const centerOn = (x: number, z: number, target?: number) => {
-const r = activeRegionAt(x, z) || REGIONS[0];
+const centerOn = (x: number, z: number, target?: number, y?: number) => {
+const r = activeRegionAt(x, z, y) || REGIONS[0];
 const s = target ?? Math.max(scale(), 1.4);
 const { w, h } = hostSize();
 batch(() => { setScale(s); setOffset({ x: w / 2 - (x + r.dx) * s, y: h / 2 - (z + r.dz) * s }); });
@@ -816,9 +791,8 @@ return { x: lx, z: lz, region: 'outside' };
 const focusPerson = (name: string) => {
 const c = coordOf(name);
 if (!c) { showToast(`No position for ${name} yet - pin them where you know they are.`, 'info'); return; }
-centerOn(c.x, c.z, 2.2);
+centerOn(c.x, c.z, 2.2, c.y);
 };
-
 // ---------------------------------------------------------------------------
 // CANVAS
 // ---------------------------------------------------------------------------
@@ -892,7 +866,6 @@ g.fillText(label, x + 12, y + 11);
 }
 }
 };
-
 const draw = (t: number) => {
 raf = requestAnimationFrame(draw);
 if (!cv || !cv.isConnected || !inView() || !docVisible()) return;
@@ -903,7 +876,6 @@ const pulsing = oursGlow || plots().some(p => p.kind === 'live')
 || (showEvents() && activeEvents().some(e => e.schedule));
 if (!dirty && !pulsing) return;
 dirty = false;
-
 const dpr = Math.min(window.devicePixelRatio || 1, 2);
 if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
 cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
@@ -917,11 +889,9 @@ ctx.clearRect(0, 0, w, h);
 paintBase(dpr, w, h);
 ctx.imageSmoothingEnabled = true;
 ctx.drawImage(baseCv, 0, 0, w, h);
-
 const s = scale();
 const pulse = 0.5 + 0.5 * Math.sin(t / 900);
 const mine = guildName().toLowerCase();
-
 if (showTerr()) {
 const alpha = clamp(opacity() / 100, 0, 1);
 ctx.font = '600 10px ui-sans-serif, system-ui';
@@ -972,7 +942,6 @@ ctx.restore();
 ctx.globalAlpha = 1;
 }
 }
-
 if (showEvents()) {
 for (const ev of activeEvents()) {
 for (const pt of ev.points) {
@@ -997,7 +966,6 @@ ctx.fillText(ev.name, p.x, p.y - 18);
 }
 }
 }
-
 {
 iconsReady();
 const size = clamp(iconSize(), 8, 30);
@@ -1006,7 +974,7 @@ const showLabels = labels() && s > 1.1;
 ctx.font = '600 9px ui-sans-serif, system-ui';
 ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
 for (const p of poiList()) {
-const reg = activeRegionAt(p.x, p.z);
+const reg = activeRegionAt(p.x, p.z, p.y);
 if (!reg) continue;
 const q = projWith(reg, p.x, p.z);
 if (q.x < -20 || q.y < -20 || q.x > w + 20 || q.y > h + 20) continue;
@@ -1026,7 +994,6 @@ ctx.fillStyle = hue; ctx.fillText(p.name, q.x + half + 4, q.y);
 }
 }
 }
-
 if (showPins()) {
 const r = clamp(pinSize() - 2, 6, 20);
 ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1056,7 +1023,6 @@ ctx.fillStyle = '#ffffff'; ctx.fillText(p.name, q.x, q.y - r - 12);
 }
 }
 }
-
 {
 headsReady();
 const r = clamp(pinSize(), 8, 22);
@@ -1115,7 +1081,6 @@ ctx.fillText(label, q.x, q.y - rr - 12);
 }
 }
 }
-
 if (probeOn()) {
 for (const sm of samples()) {
 const reg = activeRegionAt(sm.computed[0], sm.computed[1]) || REGIONS[0];
@@ -1127,7 +1092,6 @@ ctx.moveTo(p.x, p.y - 9); ctx.lineTo(p.x, p.y + 9);
 ctx.stroke(); ctx.lineWidth = 1;
 }
 }
-
 {
 const raw = 110 / s;
 const nice = [50, 100, 200, 250, 512, 1000, 2000].reduce((a, b) => Math.abs(b - raw) < Math.abs(a - raw) ? b : a, 50);
@@ -1143,7 +1107,6 @@ ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
 ctx.fillText(`${nice} blocks`, bx, by - 7);
 }
 };
-
 createEffect(() => {
 scale(); offset(); hostSize(); regionOn(); tileImg(); layoutBounds();
 showTerr(); ownOnly(); showNames(); showLive(); showStale(); showPins(); showEvents();
@@ -1153,7 +1116,6 @@ activeEvents(); plots(); pinnedMap(); selectedPin(); selectedTerr();
 iconsReady(); headsReady(); guildName(); probeOn(); samples();
 mark();
 });
-
 // ---------------------------------------------------------------------------
 // HIT TEST + POINTER
 // ---------------------------------------------------------------------------
@@ -1194,7 +1156,7 @@ const half = clamp(iconSize(), 8, 30) / 2 + 3;
 const l = poiList();
 for (let i = l.length - 1; i >= 0; i--) {
 const p = l[i];
-const reg = activeRegionAt(p.x, p.z);
+const reg = activeRegionAt(p.x, p.z, p.y);
 if (!reg) continue;
 const q = projWith(reg, p.x, p.z);
 if (Math.abs(sx - q.x) <= half && Math.abs(sy - q.y) <= half) {
@@ -1223,7 +1185,6 @@ isMine ? `YOUR GUILD [${tr.prefix}]${tr.hq ? ' · HQ' : ''}` : `[${tr.prefix}] $
 }
 return null;
 };
-
 let dragging = false, moved = 0, lx = 0, ly = 0;
 const local = (e: PointerEvent | MouseEvent | WheelEvent) => {
 const r = cv.getBoundingClientRect();
@@ -1301,7 +1262,6 @@ else if (k === 'ArrowUp') { e.preventDefault(); setOffset(o => ({ ...o, y: o.y +
 else if (k === 'ArrowDown') { e.preventDefault(); setOffset(o => ({ ...o, y: o.y - step })); mark(); }
 else if (k === 'Escape') { setPinMode(false); setReportFor(null); setProbePick(false); }
 };
-
 // ---------------------------------------------------------------------------
 // LOADERS
 // ---------------------------------------------------------------------------
@@ -1321,7 +1281,6 @@ if (now - lastSeenSavedAt < 25000) return;
 lastSeenSig = sig; lastSeenSavedAt = now;
 await props.saveProfile({ mapLastSeen: next });
 };
-
 const loadTerr = async (quiet = false) => {
 if (terrBusy() || disposed) return;
 setTerrBusy(true);
@@ -1336,7 +1295,6 @@ if (!quiet) showToast(`${(d.territories || []).length} territories loaded.`, 'su
 } catch (e: any) { if (!disposed) setTerrErr(e?.message || 'Territory load failed.'); }
 finally { if (!disposed) { setTerrBusy(false); mark(); } }
 };
-
 const loadLive = async (quiet = false) => {
 if (!authed() || liveBusy() || disposed) return;
 setLiveBusy(true);
@@ -1388,7 +1346,6 @@ if (!quiet) showToast(r?.error || 'Live coordinates unavailable.', 'error');
 } catch (e: any) { if (!disposed) setLiveErr(e?.message || 'Live coordinates unavailable.'); }
 finally { if (!disposed) { setLiveBusy(false); mark(); } }
 };
-
 const loadPresence = async (quiet = false) => {
 if (presenceBusy() || disposed) return;
 setPresenceBusy(true);
@@ -1468,7 +1425,6 @@ if (!quiet) showToast(`${list.filter(m => m.online).length} guildmates online ac
 if (!disposed) setPresenceErr(e?.message || 'Could not refresh the roster.');
 } finally { if (!disposed) setPresenceBusy(false); }
 };
-
 const loadMarkers = async () => {
 if (disposed) return;
 try {
@@ -1485,8 +1441,6 @@ if (!disposed && r?.success && r.data) setEvents(r.data.events || []);
 } catch {}
 mark();
 };
-
-// THE single refresh action.
 const manualRefresh = async () => {
 if (refreshing()) return;
 await Promise.all([loadPresence(true), authed() ? loadLive(true) : Promise.resolve()]);
@@ -1503,7 +1457,6 @@ const refreshEverything = () => {
 window.wynnApi.authStatus().then(s => { if (!disposed) setAuth(s); }).catch(() => {});
 loadTerr(); loadMarkers(); loadEvents(); manualRefresh();
 };
-
 // ---------------------------------------------------------------------------
 // ASSETS
 // ---------------------------------------------------------------------------
@@ -1531,11 +1484,9 @@ img.src = iconUrl(n);
 })));
 if (!disposed) { setMissingIcons(missing); setIconsReady(v => v + 1); }
 };
-
 onMount(() => {
 disposed = false;
 lastFriendSig = trackedFriends().join('|').toLowerCase();
-
 const snap = props.currentPlayer?.apiGuild?.data;
 if (snap) {
 const list = flattenGuild(snap);
@@ -1553,17 +1504,14 @@ for (const m of list) if (m.online) loadHead(m.name, m.uuid).then(bumpHeads);
 const nm = myName();
 if (nm) loadHead(nm, myMember()?.uuid).then(bumpHeads);
 for (const k of Object.keys(pinnedMap())) loadHead(k, null).then(bumpHeads);
-
 window.wynnApi.authStatus().then(s => {
 if (disposed) return;
 setAuth(s);
 if (s?.username) loadHead(s.username, s.uuid).then(bumpHeads);
 if (s?.hasToken && active()) loadLive(true);
 }).catch(() => { if (!disposed) setAuth({ hasToken: false }); });
-
 loadTiles(); loadIcons();
 loadTerr(true); loadMarkers(); loadEvents(); loadPresence(true);
-
 const measure = () => {
 if (hostEl) setHostSize({ w: hostEl.clientWidth, h: hostEl.clientHeight });
 if (rootEl) setRootW(rootEl.clientWidth);
@@ -1573,13 +1521,11 @@ measure();
 const ro = new ResizeObserver(measure);
 if (hostEl) ro.observe(hostEl);
 if (rootEl) ro.observe(rootEl);
-
 const io = new IntersectionObserver(entries => {
 const e = entries[0];
 setInView(!!e && e.isIntersecting && e.intersectionRatio > 0.05);
 }, { threshold: [0, 0.05, 0.3] });
 if (rootEl) io.observe(rootEl);
-
 const onVis = () => {
 const v = document.visibilityState === 'visible';
 setDocVisible(v);
@@ -1590,14 +1536,12 @@ document.addEventListener('visibilitychange', onVis);
 window.addEventListener('resize', measure);
 cv?.addEventListener('wheel', onWheel, { passive: false });
 raf = requestAnimationFrame(draw);
-
 const onDevKey = (e: KeyboardEvent) => {
 if (e.ctrlKey && e.altKey && (e.key === 'p' || e.key === 'P')) {
 e.preventDefault(); setProbeOn(v => !v); setProbePick(false);
 }
 };
 window.addEventListener('keydown', onDevKey);
-
 const tPoll = setInterval(() => {
 if (!active()) return;
 loadPresence(true);
@@ -1606,7 +1550,6 @@ if (authed()) loadLive(true);
 const tTerr = setInterval(() => { if (active()) loadTerr(true); }, 60000);
 const tEv = setInterval(() => { if (active()) loadEvents(); }, 180000);
 const tTick = setInterval(() => { if (!disposed) setReqTick(v => v + 1); }, 5000);
-
 onCleanup(() => {
 disposed = true;
 abortAll();
@@ -1620,10 +1563,8 @@ clearInterval(tPoll); clearInterval(tTerr); clearInterval(tEv); clearInterval(tT
 clearTimeout(saveTimer);
 });
 });
-
 createEffect(() => { if (tilesDone()) requestAnimationFrame(fitView); });
 createEffect(() => { regionOn(); requestAnimationFrame(fitView); });
-
 // ---------------------------------------------------------------------------
 // FRIENDS / PINS
 // ---------------------------------------------------------------------------
@@ -1714,20 +1655,19 @@ const editPin = (p: Pin) => {
 setDraft({ x: p.x, z: p.z, name: p.name, note: p.note || '', icon: p.icon || 'waypoint', color: p.color || PIN_COLORS[0] });
 removePin(p.id); setRailTab('layers');
 };
-
 // ---------------------------------------------------------------------------
 // SEARCH / WARS / ROWS
 // ---------------------------------------------------------------------------
 const results = createMemo(() => {
 const q = query().trim().toLowerCase();
-if (!q) return [] as { kind: string; label: string; sub: string; x: number; z: number; hue: string }[];
+if (!q) return [] as { kind: string; label: string; sub: string; x: number; z: number; y?: number; hue: string }[];
 const out: any[] = [];
 for (const p of plots()) if (p.name.toLowerCase().includes(q))
 out.push({ kind: KIND_LABEL_KIND[p.kind], label: p.name, sub: `X ${Math.round(p.x)} · Z ${Math.round(p.z)}`, x: p.x, z: p.z, hue: p.color });
 for (const t of terr()) if (t.name.toLowerCase().includes(q) || t.guild.toLowerCase().includes(q) || t.prefix.toLowerCase().includes(q))
 out.push({ kind: 'Territory', label: t.name, sub: `[${t.prefix}] ${t.guild}`, x: (t.x1 + t.x2) / 2, z: (t.z1 + t.z2) / 2, hue: hueFor(t.guild) });
 for (const p of poiList()) if (p.name.toLowerCase().includes(q))
-out.push({ kind: KIND_LABEL[p.kind], label: p.name, sub: `X ${p.x} · Z ${p.z}`, x: p.x, z: p.z, hue: KIND_HUE[p.kind] });
+out.push({ kind: KIND_LABEL[p.kind], label: p.name, sub: `X ${p.x} · Z ${p.z}`, x: p.x, z: p.z, y: p.y, hue: KIND_HUE[p.kind] });
 for (const p of pins()) if (p.name.toLowerCase().includes(q))
 out.push({ kind: 'Marker', label: p.name, sub: `X ${p.x} · Z ${p.z}`, x: p.x, z: p.z, hue: p.color || C.landmark });
 return out.slice(0, 12);
@@ -1775,7 +1715,6 @@ online: f.online, sameWorld: !!w && f.server === w, server: f.server, kind: 'fri
 }))
 .sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || (b.sameWorld ? 1 : 0) - (a.sameWorld ? 1 : 0) || a.name.localeCompare(b.name));
 });
-
 const diagnostics = () => JSON.stringify({
 app: 'wynncraft-toolbox', report: 'map-players', at: new Date().toISOString(),
 activity: { pollOn: pollOn(), docVisible: docVisible(), inView: inView(), active: active() },
@@ -1804,14 +1743,12 @@ navigator.clipboard.writeText(probeReport());
 setProbeCopied(true); setTimeout(() => setProbeCopied(false), 2200);
 showToast('Geometry report copied.', 'success');
 };
-
 // ---------------------------------------------------------------------------
 // SMALL UI
 // ---------------------------------------------------------------------------
 const seg = (on: boolean, hue: string = P()) => on
 ? { 'border-color': `${hue}88`, background: `${hue}1f`, color: '#fff' }
 : { 'border-color': C.soft, background: C.bg, color: C.sub };
-
 const Head = (p: { name: string; uuid?: string | null; size?: number; ring?: string; dim?: boolean }) => {
 const key = () => headKey(p.name, p.uuid);
 onMount(() => { loadHead(p.name, p.uuid).then(bumpHeads); });
@@ -1876,7 +1813,6 @@ case 'lootrun': return <Coins size={s} />;
 default: return <MapPin size={s} />;
 }
 };
-
 const PersonRow = (p: { row: Row; onRemove?: () => void }) => {
 const r = () => p.row;
 const key = () => r().name.toLowerCase();
@@ -1976,7 +1912,6 @@ style={{ 'border-color': `${C.info}55`, background: `${C.info}12`, color: C.info
 </div>
 );
 };
-
 const railTabs: { id: RailTab; label: string; icon: any }[] = [
 { id: 'layers', label: 'Layers', icon: <Layers size={13} /> },
 { id: 'players', label: 'Players', icon: <Users size={13} /> },
@@ -1985,7 +1920,6 @@ const railTabs: { id: RailTab; label: string; icon: any }[] = [
 const loadedCount = (r: RegionDef) => r.tiles.filter(t => tileImg()[t.file]).length;
 const FILTER_ORDER: PoiKind[] = ['npc', 'quest', 'miniquest', 'gathering', 'cave', 'dungeon', 'lootrun', 'landmark'];
 const selfCoord = createMemo(() => (myName() ? coordOf(myName()) : null));
-
 return (
 <div ref={rootEl} class={`w-full flex flex-col gap-3 pb-6 font-sans ${flat() ? 'map-flat' : ''}`}>
 <KitStyles />
@@ -2004,7 +1938,6 @@ return (
 .map-flat .map-range::-webkit-slider-thumb{border-radius:0}
 .map-flat .map-range::-moz-range-thumb{border-radius:0}
 `}</style>
-
 {/* HEADER */}
 <div class="relative overflow-hidden rounded-2xl border px-4 py-3 flex flex-wrap items-center gap-3"
 style={{ 'border-color': `${P()}44`, 'border-left': `3px solid ${P()}`, background: `linear-gradient(100deg, ${P()}22, ${C.surface} 46%, ${C.bg})` }}>
@@ -2050,9 +1983,10 @@ style={{ color: plottedCount() > 0 ? C.landmark : C.sub, 'border-color': `${plot
 title={`${exactCount()} live · ${pinnedCount()} pinned`}>
 <MapPin size={11} /> {plottedCount()} plotted
 </span>
-<span class="text-[10px] font-mono font-bold px-2 py-1.5 rounded-lg border"
-style={{ color: C.info, 'border-color': `${C.info}44`, background: `${C.info}12` }}>
-{Math.round(scale() * 100)}%
+<span class="flex items-center gap-1.5 text-[10px] font-mono font-bold px-2 py-1.5 rounded-lg border"
+style={{ color: C.info, 'border-color': `${C.info}44`, background: `${C.info}12` }}
+title="Current zoom level - use + / - buttons or the mouse wheel">
+<ZoomIn size={11} /> Zoom {Math.round(scale() * 100)}%
 </span>
 <button onClick={refreshEverything} disabled={refreshing() || terrBusy()}
 class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-widest disabled:opacity-50"
@@ -2062,7 +1996,6 @@ title="Reload territories, markers, events and every player">
 </button>
 </div>
 </div>
-
 <Show when={!active()}>
 <div class="rounded-xl border px-3 py-2 flex items-center gap-2.5"
 style={{ 'border-color': '#fbbf2444', background: 'rgba(245,158,11,.07)' }}>
@@ -2076,7 +2009,6 @@ style={{ background: '#fbbf24', color: '#06101f' }}><Play size={10} /> Resume</b
 </Show>
 </div>
 </Show>
-
 <Show when={missingIcons() > 0}>
 <div class="rounded-xl border px-3 py-2 flex items-start gap-2.5"
 style={{ 'border-color': '#fbbf2455', background: 'rgba(245,158,11,.08)' }}>
@@ -2086,7 +2018,6 @@ style={{ 'border-color': '#fbbf2455', background: 'rgba(245,158,11,.08)' }}>
 </p>
 </div>
 </Show>
-
 {/* BODY */}
 <div class="flex gap-3 min-w-0" style={{ 'flex-direction': side() ? 'row' : 'column' }}>
 <div class="flex-1 min-w-0 flex flex-col gap-2">
@@ -2101,7 +2032,7 @@ style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text }} />
 <div class="absolute top-full left-0 right-0 mt-1 rounded-lg border overflow-hidden z-30 shadow-2xl max-h-[280px] overflow-y-auto map-scroll"
 style={{ background: C.surface, 'border-color': C.border }}>
 <For each={results()}>{r => (
-<button onClick={() => { centerOn(r.x, r.z, 1.9); setQuery(''); }}
+<button onClick={() => { centerOn(r.x, r.z, 1.9, (r as any).y); setQuery(''); }}
 class="w-full flex items-center gap-2 px-2.5 py-2 text-left hover:bg-white/5 border-b last:border-0"
 style={{ 'border-color': C.soft }}>
 <span class="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: r.hue }} />
@@ -2127,7 +2058,6 @@ style={pinMode() ? { 'border-color': C.landmark, background: C.landmark, color: 
 <MapPin size={12} /> {pinMode() ? 'Click map…' : 'Pin'}
 </button>
 </div>
-
 <div ref={hostEl} class="relative rounded-2xl border overflow-hidden"
 style={{ 'border-color': C.border, background: C.bg, height: mapH() + 'px' }}>
 <canvas ref={cv} tabIndex={0} class="block w-full h-full outline-none touch-none" style={{ cursor: 'grab' }}
@@ -2135,14 +2065,12 @@ onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
 onPointerLeave={() => { setHover(null); setCursor(null); }}
 onDblClick={e => { const p = local(e); zoomAt(1.8, p.x, p.y); }}
 onKeyDown={onKey} onContextMenu={e => e.preventDefault()} />
-
 <Show when={!tilesDone()}>
 <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center p-6" style={{ background: C.bg }}>
 <RefreshCw size={26} class="animate-spin" style={{ color: P() }} />
 <span class="text-[12px] font-bold uppercase tracking-widest" style={{ color: C.sub }}>Loading map pieces…</span>
 </div>
 </Show>
-
 <Show when={pinMode() || reportFor() || probePick()}>
 <div class="absolute top-3 left-1/2 -translate-x-1/2 rounded-xl border px-3 py-2 flex items-center gap-2.5 shadow-2xl"
 style={{ background: 'rgba(11,15,24,.94)', 'border-color': `${probePick() ? C.danger : C.landmark}66` }}>
@@ -2155,7 +2083,6 @@ style={{ background: 'rgba(11,15,24,.94)', 'border-color': `${probePick() ? C.da
 <button onClick={() => { setPinMode(false); setReportFor(null); setProbePick(false); }} class="p-1 rounded" style={{ color: C.faint }}><X size={13} /></button>
 </div>
 </Show>
-
 <Show when={hover()}>
 {h => (
 <div class="absolute pointer-events-none rounded-lg border px-2.5 py-2 shadow-2xl max-w-[280px] z-20"
@@ -2169,7 +2096,6 @@ background: 'rgba(11,15,24,.95)', 'border-color': `${h().hue}66`
 </div>
 )}
 </Show>
-
 <div class="absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5"
 style={{ background: 'rgba(11,15,24,.9)', 'border-color': C.border }}>
 <Navigation size={11} style={{ color: P() }} />
@@ -2180,7 +2106,6 @@ style={{ background: 'rgba(11,15,24,.9)', 'border-color': C.border }}>
 <span class="text-[9px] font-black uppercase tracking-wider pl-1.5 border-l" style={{ color: C.faint, 'border-color': C.border }}>{cursor()!.region}</span>
 </Show>
 </div>
-
 <Show when={terrAt()}>
 <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5"
 style={{ background: 'rgba(11,15,24,.9)', 'border-color': `${C.online}44` }}>
@@ -2191,7 +2116,6 @@ style={{ background: 'rgba(11,15,24,.9)', 'border-color': `${C.online}44` }}>
 </div>
 </Show>
 </div>
-
 <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[10px] font-semibold" style={{ color: C.faint }}>
 <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style={{ background: C.online }} /> Live</span>
 <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full" style={{ background: C.landmark }} /> Pinned</span>
@@ -2200,7 +2124,6 @@ style={{ background: 'rgba(11,15,24,.9)', 'border-color': `${C.online}44` }}>
 <span class="ml-auto font-mono">{Object.keys(tileImg()).length} pieces · {exactCount()} live</span>
 </div>
 </div>
-
 {/* RAIL */}
 <div class="shrink-0 flex flex-col gap-2 min-w-0" style={{ width: side() ? '360px' : '100%' }}>
 <div class="flex gap-1 rounded-xl border p-1" style={{ 'border-color': C.soft, background: C.surface }}>
@@ -2214,10 +2137,8 @@ style={railTab() === t.id ? { background: P(), color: '#06101f' } : { color: C.s
 </button>
 )}</For>
 </div>
-
 <div class="rounded-2xl border p-3 flex flex-col gap-3 overflow-y-auto map-scroll"
 style={{ 'border-color': C.soft, background: C.surface, 'max-height': (mapH() + 46) + 'px' }}>
-
 {/* ================= PLAYERS ================= */}
 <Show when={railTab() === 'players'}>
 <div class="rounded-xl border p-3 flex flex-col gap-2.5"
@@ -2245,8 +2166,6 @@ style={seg(allWorlds(), C.info)}>All worlds</button>
 class="flex-1 px-2 py-1 rounded-md border text-[9px] font-black uppercase tracking-widest"
 style={seg(!allWorlds(), C.info)}>My world only</button>
 </div>
-
-{/* THE refresh action, where the dead buttons used to be */}
 <button onClick={manualRefresh} disabled={refreshing()}
 class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-[11px] font-black uppercase tracking-widest transition-all hover:brightness-110 disabled:opacity-60 disabled:hover:brightness-100"
 style={{ background: C.action, color: '#06101f' }}>
@@ -2255,11 +2174,10 @@ style={{ background: C.action, color: '#06101f' }}>
 </button>
 <p class="text-[10px] leading-relaxed" style={{ color: C.faint }}>
 Reads the players online BUT only if you are also online and not in a guild island! It also does this
-<strong style={{ color: C.sub }}> automatically every {POLL_MS / 1000} seconds</strong> while this map is on screen. 
+<strong style={{ color: C.sub }}> automatically every {POLL_MS / 1000} seconds</strong> while this map is on screen.
 This button just forces it right now.
 </p>
 </div>
-
 {/* ME */}
 <div class="rounded-xl border p-3 flex items-center gap-3"
 style={{ 'border-color': `${P()}66`, background: `${P()}12` }}>
@@ -2292,7 +2210,6 @@ style={{ 'border-color': `${C.info}55`, background: `${C.info}12`, color: C.info
 <Share2 size={12} />
 </button>
 </div>
-
 <Show when={liveErr()}>
 <div class="rounded-xl border p-3 flex flex-col gap-2"
 style={{ 'border-color': `${C.danger}44`, background: `${C.danger}10` }}>
@@ -2305,7 +2222,6 @@ The roster above is unaffected. Pin anyone whose position you know.
 </p>
 </div>
 </Show>
-
 <Show when={presenceErr()}>
 <div class="rounded-lg border px-2.5 py-2 flex items-start gap-2"
 style={{ 'border-color': '#fbbf2455', background: 'rgba(245,158,11,.08)' }}>
@@ -2313,7 +2229,6 @@ style={{ 'border-color': '#fbbf2455', background: 'rgba(245,158,11,.08)' }}>
 <p class="text-[10px] leading-relaxed flex-1" style={{ color: '#fde68a' }}>{presenceErr()}</p>
 </div>
 </Show>
-
 <Show when={!authed()}>
 <div class="rounded-xl border p-3 flex flex-col gap-2.5" style={{ 'border-color': '#fbbf2455', background: 'rgba(245,158,11,.08)' }}>
 <span class="flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-amber-300"><Lock size={13} /> Coordinates locked</span>
@@ -2325,7 +2240,6 @@ class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[10px]
 style={{ background: P(), color: '#06101f' }}><Settings size={12} /> Open Settings &amp; Data</button>
 </div>
 </Show>
-
 <Show when={offMapCount() > 0}>
 <div class="rounded-lg border px-2.5 py-1.5 flex items-start gap-2" style={{ 'border-color': C.soft, background: C.bg }}>
 <Info size={11} class="shrink-0 mt-0.5" style={{ color: C.info }} />
@@ -2334,7 +2248,6 @@ style={{ background: P(), color: '#06101f' }}><Settings size={12} /> Open Settin
 </p>
 </div>
 </Show>
-
 <div class="relative">
 <Search size={12} class="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: C.faint }} />
 <input type="text" placeholder="Filter everyone below…" value={playerQuery()}
@@ -2342,7 +2255,6 @@ onInput={e => setPlayerQuery(e.currentTarget.value)}
 class="w-full rounded-lg pl-8 pr-2 py-1.5 text-[11px] font-bold outline-none"
 style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text }} />
 </div>
-
 <Section label={`Guild online · ${guildRows().length}`}
 right={<span class="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border"
 style={{ color: C.online, 'border-color': `${C.online}44`, background: `${C.online}12` }}>
@@ -2370,7 +2282,6 @@ style={{ 'border-color': `${P()}44`, background: `${P()}0d` }}>
 </Show>
 </Show>
 </Section>
-
 <Section label={`Friends · ${trackedFriends().length}/${MAX_FRIENDS}`}
 right={<span class="text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border"
 style={{ color: C.friends, 'border-color': `${C.friends}44`, background: `${C.friends}12` }}>live</span>}>
@@ -2393,9 +2304,6 @@ Add anyone outside your guild. Friends seen in the live feed are tracked automat
 </div>
 </Show>
 </Section>
-
-
-
 <div class="flex flex-col gap-1.5 pt-2 border-t" style={{ 'border-color': C.soft }}>
 <button onClick={() => setShowDiag(v => !v)} class="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest" style={{ color: C.faint }}>
 <Gauge size={11} /> Health &amp; request budget
@@ -2428,7 +2336,6 @@ style={{ background: C.info, color: '#06101f' }}>
 </Show>
 </div>
 </Show>
-
 {/* ================= LAYERS ================= */}
 <Show when={railTab() === 'layers'}>
 <Section label="Regions · one layer">
@@ -2449,7 +2356,6 @@ style={regionOn()[r.id]
 )}</For>
 </div>
 </Section>
-
 <Section label="Overlays">
 <div class="flex flex-col gap-1.5">
 <Toggle on={showTerr()} set={setShowTerr} label={`Territories (${terr().length})`} icon={<Flag size={13} />} />
@@ -2467,7 +2373,6 @@ hint="Off = only players on your current world. On = everyone online, same world
 <Toggle on={crisp()} set={setCrisp} label="Crisp pixels when zoomed" icon={<Sliders size={13} />} />
 </div>
 </Section>
-
 <Section label="Point-of-interest filters">
 <div class="flex flex-col gap-1.5">
 <For each={FILTER_ORDER}>{k => (
@@ -2477,7 +2382,6 @@ icon={<KindIcon kind={k} />} hue={KIND_HUE[k]} hint={KIND_HINT[k]} />
 )}</For>
 </div>
 </Section>
-
 <Section label="Rendering">
 <div class="flex flex-col gap-2">
 <Slider label="Zoom" value={Math.round(scale() * 100)} min={2} max={600} suffix="%" set={v => zoomAt((v / 100) / scale())} />
@@ -2502,7 +2406,6 @@ requestAnimationFrame(fitView);
 style={{ 'border-color': C.border, background: C.bg, color: C.sub }}><RefreshCw size={12} /> Reset</button>
 </div>
 </Section>
-
 <div class="flex flex-col gap-2 pt-3 border-t" style={{ 'border-color': C.soft }}>
 <span class="text-[9px] font-black uppercase tracking-[0.18em] flex items-center gap-1.5" style={{ color: C.landmark }}>
 <Plus size={11} /> Create a marker
@@ -2559,7 +2462,6 @@ style={{ 'border-color': C.soft, background: C.bg }}>
 <button onClick={savePin} class="w-full flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest"
 style={{ background: C.landmark, color: '#06101f' }}><Check size={12} /> Save marker</button>
 </div>
-
 <Show when={pins().length > 0}>
 <Section label={`Saved markers (${pins().length})`}>
 <div class="flex flex-col gap-1">
@@ -2580,7 +2482,6 @@ onError={e => (e.currentTarget.style.visibility = 'hidden')} />
 </Section>
 </Show>
 </Show>
-
 {/* ================= WARS ================= */}
 <Show when={railTab() === 'wars'}>
 <div class="grid grid-cols-3 gap-1.5">
@@ -2597,7 +2498,6 @@ onError={e => (e.currentTarget.style.visibility = 'hidden')} />
 <div class="text-[8px] font-black uppercase tracking-widest" style={{ color: C.faint }}>Guilds</div>
 </div>
 </div>
-
 <Show when={guildName()}>
 <div class="flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2"
 style={{ 'border-color': `${P()}44`, background: `${P()}0d` }}>
@@ -2608,13 +2508,11 @@ class="shrink-0 px-2 py-1 rounded-md text-[9px] font-black uppercase tracking-wi
 style={{ background: P(), color: '#06101f' }}>Jump</button>
 </div>
 </Show>
-
 <div class="flex flex-col gap-1.5">
 <Toggle on={ownOnly()} set={setOwnOnly} label="Only my guild's land" icon={<Shield size={13} />} disabled={!guildName()} />
 <Toggle on={showTerr()} set={setShowTerr} label="Show territories on map" icon={<Flag size={13} />} />
 <Toggle on={glowOn()} set={setGlowOn} label="Pulse our territories" icon={<Sparkles size={13} />} disabled={!myTerr().length} />
 </div>
-
 <div class="relative">
 <Search size={12} class="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: C.faint }} />
 <input type="text" placeholder="Search territory or guild…" value={warQuery()}
@@ -2628,7 +2526,6 @@ style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text }} />
 <button onClick={() => setWarSort(k)} class="px-2 py-1 rounded-md border text-[9px] font-black uppercase tracking-widest" style={seg(warSort() === k)}>{l}</button>
 )}</For>
 </div>
-
 <Show when={warDetail()}>
 {d => (
 <div class="rounded-xl border p-3 flex flex-col gap-2"
@@ -2679,14 +2576,12 @@ style={{ background: P(), color: '#06101f' }}><Locate size={12} /> Centre on map
 </div>
 )}
 </Show>
-
 <Show when={terrErr()}>
 <div class="rounded-lg border p-2.5 flex items-start gap-2" style={{ 'border-color': `${C.danger}44`, background: `${C.danger}10` }}>
 <AlertTriangle size={12} class="shrink-0 mt-0.5" style={{ color: C.danger }} />
 <p class="text-[10px] leading-relaxed" style={{ color: '#fecdd3' }}>{terrErr()}</p>
 </div>
 </Show>
-
 <span class="text-[9px] font-black uppercase tracking-[0.18em]" style={{ color: C.faint }}>{warList().length} territories · {ago(terrAt())}</span>
 <div class="flex flex-col gap-1">
 <For each={warList().slice(0, 400)}>{t => {
@@ -2710,7 +2605,6 @@ style={{ 'border-color': selectedTerr() === t.name ? '#ffffff55' : isMine ? `${P
 </div>
 </div>
 </div>
-
 {/* HIDDEN GEOMETRY PROBE - Ctrl+Alt+P */}
 <Show when={probeOn()}>
 <div class="fixed bottom-4 left-4 z-[400] w-[340px] rounded-2xl border p-3 flex flex-col gap-2 shadow-2xl"
@@ -2759,7 +2653,6 @@ style={{ background: C.danger, color: '#06101f' }}>
 </button>
 </div>
 </Show>
-
 <div class="flex items-center justify-center gap-2 pt-1 text-[9px] font-black uppercase tracking-[0.28em]" style={{ color: '#3a4356' }}>
 <Crown size={11} /> Official Wynncraft API v3 · manual refresh · pin · share
 </div>

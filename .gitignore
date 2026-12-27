@@ -5,3 +5,6 @@ dist-electron
 
 # Auto generated
 .wb-engine-path.json
+
+# PSD
+Logo.psd

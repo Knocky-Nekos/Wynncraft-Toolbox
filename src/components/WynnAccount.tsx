@@ -90,7 +90,7 @@ export default function WynnAccount(props: { primaryColor: string }) {
       accent={connected() ? '#34d399' : '#fbbf24'}
       note={connected()
         ? 'Connected - characters, guild and database updates are authenticated as you'
-        : 'Paste a personal access token to unlock your hunted characters and guild weekly streaks'}
+        : 'Paste a personal access token to unlock your hunted characters and guild weekly streaks and map related features'}
       right={
         <div class="flex items-center gap-1.5 shrink-0">
           <Show when={verified()}>
@@ -136,7 +136,7 @@ export default function WynnAccount(props: { primaryColor: string }) {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div class="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-2.5 flex items-start gap-2">
             <Eye size={13} class="text-emerald-400 shrink-0 mt-0.5" />
-            <p class="text-[11px] text-slate-300 leading-snug"><strong class="text-emerald-300">Hunted characters</strong> now show their real Alive / Died status in the Characters tab.</p>
+            <p class="text-[11px] text-slate-300 leading-snug"><strong class="text-emerald-300">Your hunted characters</strong> now show their real Alive / Died status in the Characters tab.</p>
           </div>
           <div class="rounded-lg border border-amber-500/25 bg-amber-500/5 p-2.5 flex items-start gap-2">
             <Flame size={13} class="text-amber-400 shrink-0 mt-0.5" />
@@ -154,20 +154,20 @@ export default function WynnAccount(props: { primaryColor: string }) {
       <Show when={!connected()}>
         <div class="rounded-xl border border-[#1e293b] bg-[#020617] p-3 flex flex-col gap-2.5">
           <span class="text-[11px] font-black uppercase tracking-widest text-slate-300 flex items-center gap-2">
-            <KeyRound size={13} class="text-amber-400" /> One-time setup (about 20 seconds)
+            <KeyRound size={13} class="text-amber-400" /> One-time setup (about 1 minute)
           </span>
           <ol class="flex flex-col gap-2 text-[12px] text-slate-300 leading-relaxed list-none">
             <li class="flex gap-2">
               <span class="w-5 h-5 rounded-md bg-amber-500/20 text-amber-300 font-black text-[10px] flex items-center justify-center shrink-0">1</span>
-              <span>Open your <button onClick={openDashboard} class="text-cyan-300 underline font-bold">Wynncraft account dashboard</button> and find the <strong class="text-white">Access Tokens</strong> section (the top one, not "My Applications").</span>
+              <span>Open your <button onClick={openDashboard} class="text-cyan-300 underline font-bold">Wynncraft account dashboard</button> and find the <strong class="text-white">Access Tokens</strong> section (not the "My Applications").</span>
             </li>
             <li class="flex gap-2">
               <span class="w-5 h-5 rounded-md bg-amber-500/20 text-amber-300 font-black text-[10px] flex items-center justify-center shrink-0">2</span>
-              <span>Press <strong class="text-white">Add Token</strong>, name it anything (e.g. "Toolbox"), keep <strong class="text-white">Public Mode OFF</strong> and create it. <strong class="text-amber-300">Copy the token immediately - it is only shown once.</strong></span>
+              <span>Press <strong class="text-white">Add Token</strong>, name it anything (e.g. "Toolbox"), keep <strong class="text-white">Public Mode OFF</strong> and create it. <strong class="text-amber-300">Copy the token immediately - it is only ever shown once.</strong></span>
             </li>
             <li class="flex gap-2">
               <span class="w-5 h-5 rounded-md bg-amber-500/20 text-amber-300 font-black text-[10px] flex items-center justify-center shrink-0">3</span>
-              <span>Paste it below and press <strong class="text-white">Save &amp; Connect</strong>. Done - no browser approval needed.</span>
+              <span>Paste it below and press <strong class="text-white">Save &amp; Connect</strong>.</span>
             </li>
           </ol>
 

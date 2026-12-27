@@ -16,13 +16,14 @@ const PICTURE_SETTINGS: Record<string, Partial<PicCfg>> = {
 '/About/Nyaneko.png': { size: 90, zoom: 1, x: 0, y: 0, fit: 'cover' },
 '/About/Diamond.png': { size: 90, zoom: 1, x: 0, y: 0, fit: 'cover' },
 '/About/KoNe.png':    { size: 90, zoom: 1, x: 0, y: 0, fit: 'cover' },
+'/About/CactusAcolyte.png':    { size: 90, zoom: 1, x: 0, y: 0, fit: 'cover' },
 };
 const APP_NAME = 'Wynncraft Toolbox';
 const APP_TAGLINE = 'Build maker, crafting calculator and field guide for Wynncraft - fully offline once loaded.';
 const CREATOR = {
 name: 'NyanekoNNK',
-role: 'Just a random egg',
-bio: 'Yo i made this shit XD... its pretty trash and probably full of bugs but still better than anything else currently :3',
+role: 'Meow :3',
+bio: 'Yo i made this shitty app xd ... Im actually just a Graphic Designer btw, and when i started this project i had no idea how much i dont understand about the cursed black magic called Programming (Send Help >.<) ... This app duct taped together with hopes an prayers and probably still full of bugs but at least everything i need is in one place and im constantly updating it :3 (its completely offline after database update unlike everything else nowadays... WHY is everything is a fucking website only thing nowadays???)',
 color: '#ff399f',
 img: '/About/Nyaneko.png'
 };
@@ -34,24 +35,42 @@ color: string;
 img?: string;
 }
 const TEAM: Person[] = [
-{ name: 'NyanekoNNK', role: 'Design & Development', detail: 'The app itself and the design.', color: '#ff399f', img: '/About/Nyaneko.png' },
 { name: 'Diamond Coder', role: 'Testing / Helper / Minimal programming', detail: 'A lot of testing and ideas for the app. Did some hotfixes and makes the Linux build', color: '#d028ff', img: '/About/Diamond.png' },
-{ name: 'Knocky Nekos [KoNe]', role: 'Guild', detail: 'The whole guild for emotional support <3 JOIN KONE!', color: '#51ff0c', img: '/About/KoNe.png' }
+{ name: 'CactusAcolyte', role: 'Testing', detail: 'Feedback and testing the whole app but most importantly the War Planner.', color: '#ff771c', img: '/About/CactusAcolyte.png' },
+{ name: 'Knocky Nekos [KoNe]', role: 'Guild', detail: 'The whole guild for emotional support <3 JOIN [KoNe]!', color: '#51ff0c', img: '/About/KoNe.png' }
 ];
 const THANKS: string[] = [
-'The Wynnbuilder team - the calculator engine behind every number in this app.',
+'The Wynnbuilder Team - The calculator engine behind every Builder / Crafter number in this app.',
+'The Wynntils Team - For making the most usefull an essential mod for Wynncraft.',
 'The wynncraft.wiki.gg contributors - the reference behind the raid, lootrun, mount and powder guides.',
 'The guild "Knocky Nekos [KoNe]" for existing x3'
 ];
 const CHANGELOG: { version: string; date: string; title: string; items: string[] }[] = [
 {
+version: '1.1.3', date: '2026-12-28', title: 'Auto Crafter / War Planner Fixes',
+items: [
+"NEW LOGO :3",
+"Crafter now has a dedicated Nyaneko's Recipe book and an auto crafter for the lazy peoples",
+"Item cards Display more informations better",
+"War Planner Rebalanced and fixed to oblivion now its actualy kind of useable (Hopefully)",
+"Character tab renders player skins now",
+"Other minor fixes"
+]
+},
+{
+version: '1.1.2', date: '2026-12-25', title: 'Bub fix 👍',
+items: [
+"Bub Fix 👍"
+]
+},
+{
 version: '1.1.1', date: '2026-12-23', title: 'Map / War Planner / UI Remake',
 items: [
-"Made everything Flat instead of the ugly LiquidAss we had before. But you can change back.",
+"Made the UI Flat instead of the ugly LiquidASS we had before. But you can change it back.",
 "Fixed some minor crafted item problems with item cards",
 "Date now shows as Day/Month/Year",
-"New Map tab where you can see the..... map... OH MA GAH :O",
-"New War Planner where you can calculate territory defenses... no clue if it works at all or not xd"
+"New World Map tab where you can see..... The Map... OH MA GAH :O",
+"New War Planner where you can calculate territory defenses... no clue if it works at all or not. (it was in fact not working xd)"
 ]
 },
 {
@@ -373,7 +392,7 @@ Made by
 </span>
 <h2 class="text-xl font-black text-white leading-tight mt-0.5">{CREATOR.name}</h2>
 <span class="text-[11px] font-black uppercase tracking-widest" style={{ color: CREATOR.color }}>{CREATOR.role}</span>
-<p class="text-[12px] text-slate-300 leading-relaxed mt-1.5 max-w-2xl">{CREATOR.bio}</p>
+<p class="text-[12px] text-slate-300 leading-relaxed mt-1.5">{CREATOR.bio}</p>
 </div>
 </div>
 </div>
