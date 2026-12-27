@@ -4,20 +4,20 @@ import os from "os";
 import fs from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
 import {
-fetchAndSaveDatabases, getDatabaseStatus, loadDatabasesIntoMemory,
-loadProfiles, saveProfiles, exportDatabase, importDatabase,
-getStoragePathInfo, openStorageFolder, changeStoragePath, resetStoragePath,
-exportDbFile, importDbFile, getDbFileList, checkForUpdates,
-loadSavedBuilds, saveBuildFile, deleteBuildFile, saveBuildToCustomPath,
-getEngineDir
+  fetchAndSaveDatabases, getDatabaseStatus, loadDatabasesIntoMemory,
+  loadProfiles, saveProfiles, exportDatabase, importDatabase,
+  getStoragePathInfo, openStorageFolder, changeStoragePath, resetStoragePath,
+  exportDbFile, importDbFile, getDbFileList, checkForUpdates,
+  loadSavedBuilds, saveBuildFile, deleteBuildFile, saveBuildToCustomPath,
+  getEngineDir
 } from './src/backend/updater.js';
 import {
-createFullBackup, inspectFullBackup, applyFullBackup, cancelRestore, getBackupScope
+  createFullBackup, inspectFullBackup, applyFullBackup, cancelRestore, getBackupScope
 } from './src/backend/backup.js';
 import {
-fetchPlayerData, fetchGuildData,
-fetchTerritoryList, fetchPlayerLocations, fetchMapMarkers, fetchWorldEvents,
-fetchMapPresence, fetchPlayerLocation
+  fetchPlayerData, fetchGuildData,
+  fetchTerritoryList, fetchPlayerLocations, fetchMapMarkers, fetchWorldEvents,
+  fetchMapPresence, fetchPlayerLocation
 } from './src/backend/wynncraftApi.js';
 import { getAuthStatus, setToken, clearToken, verifySession } from './src/backend/wynncraftAuth.js';
 import { fetchMojangSkin } from './src/backend/mojangSkin.js';
@@ -30,33 +30,33 @@ const isDev = !app.isPackaged;
 app.setName('Wynncraft Toolbox');
 if (process.platform === 'win32') app.setAppUserModelId('Wynncraft Toolbox');
 protocol.registerSchemesAsPrivileged([
-{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }
 ]);
 function writeEnginePathHint() {
-if (app.isPackaged) return;
-try {
-fs.writeFileSync(path.join(__dirname, '.wb-engine-path.json'),
-JSON.stringify({ userData: app.getPath('userData') }, null, 2));
-} catch (e) { }
+  if (app.isPackaged) return;
+  try {
+    fs.writeFileSync(path.join(__dirname, '.wb-engine-path.json'),
+      JSON.stringify({ userData: app.getPath('userData') }, null, 2));
+  } catch (e) { }
 }
 function safeJoin(root, rel) {
-const resolved = path.normalize(path.join(root, rel));
-const rootNorm = path.normalize(root + path.sep);
-if (resolved !== path.normalize(root) && !resolved.startsWith(rootNorm)) return null;
-return resolved;
+  const resolved = path.normalize(path.join(root, rel));
+  const rootNorm = path.normalize(root + path.sep);
+  if (resolved !== path.normalize(root) && !resolved.startsWith(rootNorm)) return null;
+  return resolved;
 }
 function normalizeUrlPath(p) { return p.replace(/\/{2,}/g, '/'); }
 function resolveEngineFile(engineRoot, urlPath) {
-let rel = urlPath.replace(/^\/+/, '');
-if (rel.startsWith('wb/')) rel = rel.slice(3);
-const parts = rel.split('/');
-const candidates = [rel, ...parts.slice(1).map((_, i) => parts.slice(i + 2).join('/'))];
-for (const c of candidates) {
-if (!c) continue;
-const f = safeJoin(engineRoot, c);
-if (f && fs.existsSync(f) && fs.statSync(f).isFile()) return f;
-}
-return null;
+  let rel = urlPath.replace(/^\/+/, '');
+  if (rel.startsWith('wb/')) rel = rel.slice(3);
+  const parts = rel.split('/');
+  const candidates = [rel, ...parts.slice(1).map((_, i) => parts.slice(i + 2).join('/'))];
+  for (const c of candidates) {
+    if (!c) continue;
+    const f = safeJoin(engineRoot, c);
+    if (f && fs.existsSync(f) && fs.statSync(f).isFile()) return f;
+  }
+  return null;
 }
 const ENGINE_PREFIXES = ['wb/', 'data/', 'thirdparty/', 'js/', 'css/', 'media/'];
 let mainWindow = null;
@@ -65,26 +65,26 @@ let splashClosed = false;
 let mainReady = false;
 const DEV_ORIGIN = 'http://localhost:5173';
 function isInternalUrl(url) {
-return url.startsWith('app://') || url.startsWith(DEV_ORIGIN) ||
-/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(url) ||
-url.startsWith('about:') || url.startsWith('data:') || url.startsWith('blob:');
+  return url.startsWith('app://') || url.startsWith(DEV_ORIGIN) ||
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(url) ||
+    url.startsWith('about:') || url.startsWith('data:') || url.startsWith('blob:');
 }
 app.on('web-contents-created', (_event, contents) => {
-contents.setWindowOpenHandler(({ url }) => {
-if (/^https?:\/\//i.test(url)) { try { shell.openExternal(url); } catch (e) { } }
-return { action: 'deny' };
-});
-contents.on('will-frame-navigate', (details) => {
-try {
-const url = String(details.url || '');
-if (isInternalUrl(url)) return;
-if (/^https?:\/\//i.test(url)) {
-details.preventDefault();
-if (details.isMainFrame) { try { shell.openExternal(url); } catch (e) { } }
-}
-} catch (e) { }
-});
-contents.on('will-prevent-unload', (event) => { event.preventDefault(); });
+  contents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) { try { shell.openExternal(url); } catch (e) { } }
+    return { action: 'deny' };
+  });
+  contents.on('will-frame-navigate', (details) => {
+    try {
+      const url = String(details.url || '');
+      if (isInternalUrl(url)) return;
+      if (/^https?:\/\//i.test(url)) {
+        details.preventDefault();
+        if (details.isMainFrame) { try { shell.openExternal(url); } catch (e) { } }
+      }
+    } catch (e) { }
+  });
+  contents.on('will-prevent-unload', (event) => { event.preventDefault(); });
 });
 function blockDevtoolsShortcuts(webContents) {
   webContents.on('before-input-event', (event, input) => {
@@ -153,11 +153,11 @@ const createWindow = () => {
     },
   });
   // There is also Darwin for macOS
-	if (os.type() == "Linux") {
-		mainWindow.setIcon(path.join(__dirname, "public/icon.png"));
-	} else if (os.type() == "Windows_NT") {
-		mainWindow.setIcon(path.join(__dirname, "public/icon.ico"));
-	}
+  if (os.type() == "Linux") {
+    mainWindow.setIcon(path.join(__dirname, "public/icon.png"));
+  } else if (os.type() == "Windows_NT") {
+    mainWindow.setIcon(path.join(__dirname, "public/icon.ico"));
+  }
 
   blockDevtoolsShortcuts(mainWindow.webContents);
 
@@ -234,16 +234,16 @@ ipcMain.handle('wynncraft:map-players', async () => await fetchPlayerLocations()
 ipcMain.handle('wynncraft:map-markers', async () => await fetchMapMarkers());
 ipcMain.handle('wynncraft:map-events', async () => await fetchWorldEvents());
 ipcMain.handle('wynncraft:map-presence', async (event, opts) => {
-try {
-if (typeof fetchMapPresence === 'function') return await fetchMapPresence(opts || {});
-} catch (e) { return { success: false, error: e?.message || 'Presence failed.' }; }
-return { success: false, error: 'Presence route unavailable.' };
+  try {
+    if (typeof fetchMapPresence === 'function') return await fetchMapPresence(opts || {});
+  } catch (e) { return { success: false, error: e?.message || 'Presence failed.' }; }
+  return { success: false, error: 'Presence route unavailable.' };
 });
 ipcMain.handle('wynncraft:map-locate', async (event, name) => {
-try {
-if (typeof fetchPlayerLocation === 'function') return await fetchPlayerLocation(name);
-} catch (e) { return { success: false, error: e?.message || 'Locate failed.' }; }
-return { success: false, error: 'Locate route unavailable.' };
+  try {
+    if (typeof fetchPlayerLocation === 'function') return await fetchPlayerLocation(name);
+  } catch (e) { return { success: false, error: e?.message || 'Locate failed.' }; }
+  return { success: false, error: 'Locate route unavailable.' };
 });
 // Wynncraft access-token login
 ipcMain.handle('wynncraft:auth-status', async () => await getAuthStatus());

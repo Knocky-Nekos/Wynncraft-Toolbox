@@ -1,6 +1,6 @@
 import { createSignal, createMemo, createEffect, onMount, onCleanup, Show, For } from 'solid-js';
 import {
-  Sparkles, Plus, X, Edit, Trash2, Check, ChevronRight, Sword, Hammer,
+  Sparkles, Plus, X, Edit, Trash2, Check, Sword, Hammer,
   Bookmark, Flame, StickyNote, Activity, Database, Cpu, HardDrive,
   RefreshCw, ArrowRight, Crown, Users, User, Layers, Heart, Zap, Clock,
   TrendingUp, AlertTriangle, CheckCircle, Info, Pin, FolderOpen, Trophy, Play, Shield
@@ -12,8 +12,6 @@ import { loadCraftIntoCrafting } from './Crafting';
 import { openMountSaved } from './Mounts';
 import { averageLimit, totalPotential, highestTraitLevel, canBreed, limitHeadroom } from '../engine/MountCalc';
 import { StatTile, InfoRow, Chip, fmtHours, timeAgo } from './Kit';
-
-const MAX_LEVEL = 121;
 
 // Readable text colour on top of the accent (used by primary buttons).
 const flatText = (hex: string): string => {

@@ -3,11 +3,10 @@ import type { JSX } from 'solid-js';
 import {
   Shield, Crown, MapPin, Coins, TrendingUp, Zap, Wand2, RefreshCw, Search,
   Timer, Swords, Info, AlertTriangle, Check, X, RotateCcw, Copy,
-  ChevronRight, ChevronDown, Layers, Gauge, Plus, Map as MapIcon, ZoomIn, ZoomOut,
+  ChevronDown, Layers, Gauge, Plus, Map as MapIcon, ZoomIn, ZoomOut,
   Maximize2, Crosshair, Locate, Eye, EyeOff, Users, Lock, Unlock,
   Upload, Download, History, Undo2, ArrowUpDown, FlaskConical, Cookie, ScrollText,
-  Sparkles, Activity, Filter, Hammer, Save, Trash2, Bell, BellOff, Square,
-  ArrowRight, FolderOpen, Link2, Target
+  Sparkles, Activity, Filter, Hammer, Save, Trash2, Bell, BellOff, FolderOpen, Link2, Target
 } from 'lucide-solid';
 import { showToast } from '../store/toastStore';
 import { loadCraftIntoCrafting } from './Crafting';
@@ -1999,7 +1998,6 @@ export default function WarPlanner(props: {
     { id: 'reference', label: 'Reference', icon: <Layers size={13} /> },
     { id: 'kit', label: 'War Kit', icon: <Cookie size={13} /> }
   ];
-  const ownedOptions = createMemo(() => Array.from(ownedSet()).filter(n => all().has(n)).sort());
   const zoneGroups = createMemo(() => {
     const q = query().trim().toLowerCase();
     let list = Array.from(all().values());

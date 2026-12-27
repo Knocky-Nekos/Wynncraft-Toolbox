@@ -3,8 +3,8 @@ import { createSignal, createMemo, createEffect, on, Show, For, type JSX } from 
 import {
   Shield, RefreshCw, Users, Search, Crown, MapPin, Sword, Gift, Clock,
   Calendar, Flag, Info, AlertTriangle, Trophy, X, ChevronRight, User,
-  Activity, BookOpen, Skull, Heart, Layers, TrendingUp, Flame, Lock, Unlock, Sparkles,
-  Eye, History, HelpCircle, Timer, ScrollText, ArrowRight, Palette, Coins
+  BookOpen, Skull, Heart, Layers, TrendingUp, Flame, Lock, Unlock, Sparkles,
+  Eye, History, HelpCircle, Timer, ScrollText, ArrowRight, Coins
 } from 'lucide-solid';
 import { showToast } from '../store/toastStore';
 import {
@@ -288,44 +288,68 @@ const INFO_SECTIONS: { id: InfoSection; label: string; icon: JSX.Element }[] = [
   { id: 'faq', label: 'FAQ', icon: <HelpCircle size={13} /> }
 ];
 const INFO_ACTIVITIES = [
-  { icon: <Flag size={15} />, hue: '#fb7185', name: 'Guild Wars', yield: 'Territories + SR',
+  {
+    icon: <Flag size={15} />, hue: '#fb7185', name: 'Guild Wars', yield: 'Territories + SR',
     text: 'Fight other guilds for control of map territories. A war is a timed points race - Capturing and holding territories give point for your guild, and the higher the score when the season ends the better. Every win pays Season Rating.',
-    start: 'Leadership targets a territory on the guild map; any online member can join the fight.' },
-  { icon: <MapPin size={15} />, hue: '#22d3ee', name: 'Territory holding', yield: 'SR per hour',
+    start: 'Leadership targets a territory on the guild map; any online member can join the fight.'
+  },
+  {
+    icon: <MapPin size={15} />, hue: '#22d3ee', name: 'Territory holding', yield: 'SR per hour',
     text: 'Held territories generate Season Rating every hour for as long as the guild keeps them, plus guild resources. The live rate is shown in the Season History panel of My Guild.',
-    start: 'Hold ground after a war - then defend it, because rivals can attack it back.' },
-  { icon: <Shield size={15} />, hue: '#f59e0b', name: 'Guild Raids', yield: 'Aspects · tomes · SR',
+    start: 'Hold ground after a war - then defend it, because rivals can attack it back.'
+  },
+  {
+    icon: <Shield size={15} />, hue: '#f59e0b', name: 'Guild Raids', yield: 'Aspects · tomes · SR',
     text: 'Four members of the same guild (or mutually allied guilds) run a harder raid. Mobs and bosses are buffed, some rooms change, and the payout feeds the guild bank and Season Rating too.',
-    start: 'Four runners with the raid rune at the entrance - everyone opts in at the sigil.' },
-  { icon: <TrendingUp size={15} />, hue: '#55ff55', name: 'Guild XP grinding', yield: 'Guild levels',
+    start: 'Four runners with the raid rune at the entrance - everyone opts in at the sigil.'
+  },
+  {
+    icon: <TrendingUp size={15} />, hue: '#55ff55', name: 'Guild XP grinding', yield: 'Guild levels',
     text: 'Members contribute a share of their combat XP to level the guild. Higher levels unlock perks and capacity for everybody, and every contribution is tracked on the member list.',
-    start: 'Set your contribution share in chat with (/Guild XP 0-100) - then just play normally.' },
-  { icon: <Flame size={15} />, hue: '#fbbf24', name: 'Weekly objectives', yield: 'Streaks',
+    start: 'Set your contribution share in chat with (/Guild XP 0-100) - then just play normally.'
+  },
+  {
+    icon: <Flame size={15} />, hue: '#fbbf24', name: 'Weekly objectives', yield: 'Streaks',
     text: 'Each member can complete a weekly guild objective. Consecutive weeks build a personal streak; missing a week resets it. Streaks are private unless the requester is an authenticated Strategist or higher.',
-    start: 'Check this week\'s objective in the guild menu and finish it before the weekly reset.' },
-  { icon: <Sparkles size={15} />, hue: '#c084fc', name: 'Playing together', yield: 'Personal loot + SR',
+    start: 'Check this week\'s objective in the guild menu and finish it before the weekly reset.'
+  },
+  {
+    icon: <Sparkles size={15} />, hue: '#c084fc', name: 'Playing together', yield: 'Personal loot + SR',
     text: 'Raids still pay personal loot - running them with guildmates builds the bank and the season rating at the same time. Half the point of a guild is having a party on tap.',
-    start: 'Party up in game - /party, or the Party Finder.' }
+    start: 'Party up in game - /party, or the Party Finder.'
+  }
 ];
 const GUILD_EVENTS = [
-  { icon: <Trophy size={15} />, hue: '#c084fc', name: 'Guild Seasons', cadence: 'Recurring competitive event',
+  {
+    icon: <Trophy size={15} />, hue: '#c084fc', name: 'Guild Seasons', cadence: 'Recurring competitive event',
     text: 'The big one. For the length of a season, every war win, held territory and guild raid feeds one number: Season Rating. When the season ends, guilds are placed by rating and paid out by rank - then the board resets and the race starts again. Your guild\'s past placements live in Season History.',
-    where: 'Track it live: My Guild → Season History + Guild Leaderboards.' },
-  { icon: <Flame size={15} />, hue: '#fbbf24', name: 'Weekly Guild Objectives', cadence: 'Weekly · per member',
+    where: 'Track it live: My Guild → Season History + Guild Leaderboards.'
+  },
+  {
+    icon: <Flame size={15} />, hue: '#fbbf24', name: 'Weekly Guild Objectives', cadence: 'Weekly · per member',
     text: 'Every member gets one objective each week. Completing it builds a personal streak; missing a week resets it. Streaks are private unless the requester is an authenticated Strategist or higher - connect your own token in Settings & Data to unlock them for your guild.',
-    where: 'See them: My Guild → Members table, Weekly column.' },
-  { icon: <Flag size={15} />, hue: '#fb7185', name: 'War nights', cadence: 'Scheduled by your guild',
+    where: 'See them: My Guild → Members table, Weekly column.'
+  },
+  {
+    icon: <Flag size={15} />, hue: '#fb7185', name: 'War nights', cadence: 'Scheduled by your guild',
     text: 'Not a game timer - a community habit. Most active guilds schedule war nights where the whole roster stacks into one territory push. Coordinated wars take ground far faster than solo queueing, and holding a block of territories compounds SR every hour.',
-    where: 'Organise it in your guild chat / Discord - then check the map together.' },
-  { icon: <Shield size={15} />, hue: '#f59e0b', name: 'Guild raid runs', cadence: 'Daily bonus per raid',
+    where: 'Organise it in your guild chat / Discord - then check the map together.'
+  },
+  {
+    icon: <Shield size={15} />, hue: '#f59e0b', name: 'Guild raid runs', cadence: 'Daily bonus per raid',
     text: 'Guild raids are harder but give better rewards. The first clear of each raid per day carries bonus pulls, so many guilds rotate a daily guild-raid run through the five raids. Guild mode changes rooms and bosses - the Raids tab highlights every difference.',
-    where: 'Open the Raids tab and flip "Toggle Guild Raid".' },
-  { icon: <Skull size={15} />, hue: '#ff5555', name: 'World Events', cadence: 'Open world · around the clock',
+    where: 'Open the Raids tab and flip "Toggle Guild Raid".'
+  },
+  {
+    icon: <Skull size={15} />, hue: '#ff5555', name: 'World Events', cadence: 'Open world · around the clock',
     text: 'Open-world bosses spawn across the provinces and the whole server can join. Guilds farm them together for raid runes, emeralds and materials - and Annihilation, the Major World Event, drops exclusive Mythics from its Corrupted Caches.',
-    where: 'The Annihilation tab covers the big one; raid runes come from level-matched World Events.' },
-  { icon: <Sparkles size={15} />, hue: '#38bdf8', name: 'Seasonal game events', cadence: '4 times a year',
+    where: 'The Annihilation tab covers the big one; raid runes come from level-matched World Events.'
+  },
+  {
+    icon: <Sparkles size={15} />, hue: '#38bdf8', name: 'Seasonal game events', cadence: '4 times a year',
     text: 'Wynncraft runs server-wide festivals - like the Festival of the Bonfire (without a guild you cant do weekly quests that gives you seasonal crates) - with exclusive cosmetics and activities. They are the easiest thing to do as a guild when half the roster is burnt out on grinding, and a great excuse to get everyone online.',
-    where: 'Announced on the Wynncraft site and in game - watch the news.' }
+    where: 'Announced on the Wynncraft site and in game - watch the news.'
+  }
 ];
 const SEASON_FLOW = [
   { n: 1, title: 'Season opens', text: 'Every guild starts on the new board. Wars, territory holding and guild raids begin feeding Season Rating.' },
@@ -355,39 +379,40 @@ const RANK_POWERS: Record<string, string[]> = {
   recruiter: ['Invite new players'],
   recruit: ['Contribute XP', 'Join wars, raids and events', 'Earn the same personal rewards as leadership']
 };
-const DEMO_BANNER = {
-  base: 'BLACK',
-  layers: [
-    { pattern: 'GRADIENT', colour: 'LIME' },
-    { pattern: 'CURLY_BORDER', colour: 'LIME' },
-    { pattern: 'FLOWER', colour: 'LIME' }
-  ]
-};
-const BANNER_SWATCHES = [
-  { pattern: 'STRIPE_CENTER', colour: 'LIME' },
-  { pattern: 'STRAIGHT_CROSS', colour: 'RED' },
-  { pattern: 'RHOMBUS', colour: 'CYAN' },
-  { pattern: 'FLOWER', colour: 'PINK' },
-  { pattern: 'SKULL', colour: 'WHITE' },
-  { pattern: 'MOJANG', colour: 'YELLOW' }
-];
+
 const FAQ_ITEMS: { q: string; a: string }[] = [
-  { q: 'Can I be in more than one guild?',
-    a: 'No - one guild per account, shared by every character. Leaving frees you to join another, but your contributed XP stays with the old guild.' },
-  { q: 'Does raid XP level up my guild?',
-    a: 'No. Raid combat XP goes straight to the player and cannot be contributed. Guild raids still help the guild through Season Rating, bank aspects and the 0.1% guild XP payout.' },
-  { q: 'Why are weekly streaks hidden?',
-    a: 'The API only shares weekly objectives with an authenticated requester who is at least Strategist in that guild. Connect your own access token in Settings & Data, then press Request Data again.' },
-  { q: 'Who can hand out aspects and tomes?',
-    a: 'Owners and Chiefs distribute them from the guild bank. The bank holds up to 40 aspects at a time, filled by guild raid clears.' },
-  { q: 'Can allied guilds run guild raids together?',
-    a: 'Yes - all four runners must be from the same guild or from guilds with a mutual alliance. Rewards are split proportionally per guild, and if anyone opts out at the sigil a standard raid runs instead.' },
-  { q: 'Why cant i do Wars?',
-    a: 'After joining a guild there is a 3 Day Countdown before you can do wars with the guild.' },
-  { q: 'Do I need the raid entry quest on every character?',
-    a: 'No - entry quests are account-wide once completed (A Journey Further is the exception). The raid rune itself must be in each runner\'s inventory to ready up.' },
-  { q: 'How do i get the Seasonal event skin crates?',
-    a: 'The guild specific skin crates rewarded automaticaly after you do your weekly quest for the guild.' }
+  {
+    q: 'Can I be in more than one guild?',
+    a: 'No - one guild per account, shared by every character. Leaving frees you to join another, but your contributed XP stays with the old guild.'
+  },
+  {
+    q: 'Does raid XP level up my guild?',
+    a: 'No - Raid combat XP goes straight to the player and cannot be contributed. Guild raids still help the guild through Season Rating, bank aspects and the 0.1% guild XP payout.'
+  },
+  {
+    q: 'Why are weekly streaks hidden in this app?',
+    a: 'The API only shares weekly objectives with an authenticated requester who is at least Strategist in that guild. Connect your own access token in Settings & Data, then press Request Data again.'
+  },
+  {
+    q: 'Who can hand out aspects and tomes from the guild bank?',
+    a: 'Owners and Chiefs distribute them from the guild bank. The bank holds up to 40 aspects at a time, filled by guild raid clears. To use guild tomes you have to be level 105 and request one from the guild.'
+  },
+  {
+    q: 'Can allied guilds run guild raids together?',
+    a: 'Yes - all four runners must be from the same guild or from guilds with a mutual alliance. Rewards are split proportionally per guild, and if anyone opts out at the sigil a standard raid runs instead.'
+  },
+  {
+    q: 'Why can\'t i do Wars?',
+    a: 'After joining a guild there is a 3 Day Countdown before you can do wars with the guild.'
+  },
+  {
+    q: 'Do I need the raid entry quest on every character?',
+    a: 'No - entry quests are account-wide once completed (A Journey Further is the exception). The raid rune itself must be in each runner\'s inventory to ready up.'
+  },
+  {
+    q: 'How do i get the Seasonal event skin crates?',
+    a: 'The guild specific skin crates rewarded automaticaly after you do your weekly quest for the guild.'
+  }
 ];
 const InfoBullet = (p: { hue?: string; children: any }) => (
   <li class="flex items-start gap-2.5 text-[12px] text-slate-300 leading-relaxed">
