@@ -3,7 +3,6 @@
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "noUnusedLocals": true,
     "strict": true,
     "jsx": "preserve",
     "jsxImportSource": "solid-js",
