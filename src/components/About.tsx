@@ -54,6 +54,7 @@ const CHANGELOG: { version: string; date: string; title: string; items: string[]
 			"Item cards Display more informations better",
 			"War Planner Rebalanced and fixed to oblivion now its actualy kind of useable (Hopefully)",
 			"Character tab renders player skins now",
+			"Added UI scale for 'larger monitor' people >.>",
 			"Other minor fixes"
 		]
 	},
