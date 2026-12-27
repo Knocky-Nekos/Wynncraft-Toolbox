@@ -1,14 +1,16 @@
-# WynnToolbox by NyanekoNNK
+# Wynncraft Toolbox by NyanekoNNK
 
 Small project for Wynncraft.
 
 ## What it does? Features?
 
 - User friendly( for beginers and advanced players too)
-- Fully offline app (you only have to download the Wynnbuilder calculation engine and newest items from the Wynncraft API)
+- Full map and guild war map!
+- Built in crafter and calculator for optimal profession leveling
 - Check all the stats about your guild, classes
 - Calculate your Horse, Wyvern, Adasaur breeding time
 - Built in [Wynndle](https://wynndle.vercel.app/weapon)( Wordle, but wynncraft) and [Wynnbuilder](https://wynnbuilder.github.io/builder/)
+- Fully offline app (you only have to download the Wynnbuilder calculation engine and newest items from the Wynncraft API)
 - Save everything for safekeeping and fully portable
 
 ## How to use it?
